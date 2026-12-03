@@ -1,0 +1,128 @@
+# hauntty census flat v1 taken=2026-12-01T18:00:00Z machines=13 complete=false saved=/home/u/.hauntty/census/x-node02+x-node03+x-gone/20261201T180000.000Z.flat reach=nest+agent+match=lab-*+health+kernel+pkg=ghost,openssl+unit=ghost.service,metrics-agent.service vms_filtered=7 guest_parallel=32 guest_parallel_min=8 throttled=12.5 deployed=1
+node02 machine complete=true root=false sudo=ok via=staged-binary os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg
+node02 count ctr=0 ctr.system=0 ctr.user=0 ctr.k8s=0 port.tcp=8 unit.failed=0 vm=8 ctr.restarted=0
+node02 health up=17h49m load=0.49/0.98/1.17 cpus=32 psi=0.0/0.0/0.0 mem_avail=36G/93G swap=0 steal=0.0% flags=ok
+node02 gpu 0000:01:00.0 "Example GPU 96G" placement=host driver=nvidia util=97% mem=1/96G temp=91C slowdown=95C power=598/600W default=600W fan=n/a pstate=P0 link=3/5x16 reasons=0x60 procs=appd flags=gpu-throttled,gpu-hot,gpu-power-max,gpu-clock-low,gpu-link-degraded
+node02 gpu 0000:41:00.0 "Example GPU 96G" placement=host+mig driver=nvidia util=0% mem=1/96G temp=35C slowdown=95C power=32/300W default=600W fan=n/a pstate=P8 link=1/5x16 reasons=0x400 flags=gpu-capped
+node02 gpu 0000:81:00.0 "Example GPU 96G" placement=vm:app01 driver=vfio-pci telemetry=in-guest
+node02 gpu 0000:c1:00.0 vendor=10de device=1eb8 placement=unbound driver=vfio-pci reserved_for=cvm-a,cvm-b telemetry=unavailable flags=ok
+node02 gpu 0000:c4:00.0 vendor=1a03 device=2000 placement=host driver=ast telemetry=unsupported flags=ok
+node02 gpu 0000:e1:00.0 "Example GPU 96G" placement=vgpu driver=nvidia vgpu=qa-n02-001,- util=0% mem=1/96G temp=35C slowdown=95C power=32/600W default=600W fan=n/a pstate=P8 link=1/5x16 reasons=0x400 flags=ok
+node02 gpu-mig 0000:41:00.0/0 profile=1g.24gb mem=0/24G
+node02 gpu-mig 0000:41:00.0/1 profile=1g.24gb mem=2/24G
+node02 vm app01 state=running agent=ok nested=guest-agent
+node02 vm cvm-a state="shut off" vcpu=8 mem_mib=32768
+node02 vm dark state=running vcpu=2 mem_mib=2048 agent=absent nested=no
+node02 vm qa-n02-001 state=running vcpu=2 mem_mib=4096 ips=198.51.100.11 agent=ok nested=guest-agent info="a hauntty is in this guest (v0.11.1 at /tmp/hauntty-agent) and predates --health, --kernel, --pkg, --unit: bypassed — the read-only script answered instead (--deploy places this build)"
+node02 vm qa-n02-002 state=running vcpu=2 mem_mib=4096 ips=198.51.100.12 agent=ok nested=guest-agent
+node02 vm qa-n02-003 state=running vcpu=2 mem_mib=4096 ips=198.51.100.13 agent=ok nested=guest-agent
+node02 vm qa-n02-004 state=running vcpu=2 mem_mib=4096 ips=198.51.100.14 agent=ok nested=guest-agent
+node02 vm qa-n02-005 state=running vcpu=2 mem_mib=4096 ips=198.51.100.15 agent=ok nested=guest-agent
+node02 vm rhel9 state=running vcpu=4 mem_mib=8192 agent=no-exec nested=guest-agent note="agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)"
+node02 port tcp/5900 qemu-system-x86 addrs=127.0.0.1 vm=app01 user=libvirt-qemu origin=unit
+node02 port tcp/5901 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-001 user=libvirt-qemu origin=unit
+node02 port tcp/5902 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-002 user=libvirt-qemu origin=unit
+node02 port tcp/5903 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-003 user=libvirt-qemu origin=unit
+node02 port tcp/5904 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-004 user=libvirt-qemu origin=unit
+node02 port tcp/5905 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-005 user=libvirt-qemu origin=unit
+node02 port tcp/5906 qemu-system-x86 addrs=127.0.0.1 vm=rhel9 user=libvirt-qemu origin=unit
+node02 port tcp/5907 qemu-system-x86 addrs=127.0.0.1 vm=dark user=libvirt-qemu origin=unit
+node02/app01 machine complete=true root=true sudo=ok via=guest-agent tier=shell-probe
+node02/app01 count ctr=0 ctr.system=0 ctr.user=0 ctr.k8s=0 port.tcp=0 unit.failed=0 vm=0 ctr.restarted=0
+node02/app01 health up=5m load=0.00/0.01/0.00 cpus=4 psi=n/a mem_avail=140M/336M steal=12.5% flags=steal-high
+node02/app01 gpu 0000:07:00.0 vendor=10de device=2bb5 driver=none telemetry=unavailable flags=ok
+node02/dark machine censused=false complete=false
+node02/dark blind census contents not censused — agent not answering
+node02/qa-n02-001 machine complete=true root=true sudo=ok via=guest-agent tier=shell-probe os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=0
+node02/qa-n02-001 count ctr=1 ctr.system=1 ctr.user=0 ctr.k8s=0 port.tcp=3 unit.failed=0 kerr=0 vm=0
+node02/qa-n02-001 health up=1d0h load=0.10/0.20/0.10 cpus=2 psi=0.0/0.0/0.0 mem_avail=3G/4G steal=0.5% flags=ok
+node02/qa-n02-001 ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=198.51.100.11:8001->80/tcp
+node02/qa-n02-001 port tcp/22 sshd addrs=0.0.0.0,[::] unit=ssh.service user=root
+node02/qa-n02-001 port tcp/53 systemd-resolve addrs=127.0.0.53 unit=systemd-resolved.service user=systemd-resolve
+node02/qa-n02-001 port tcp/9100 node_exporter addrs=198.51.100.11 unit=node-exporter.service user=prometheus
+node02/qa-n02-001 unit system metrics-agent.service state=active enabled=enabled desc="Metrics agent"
+node02/qa-n02-001 unit system node-exporter.service state=running enabled=enabled desc="Node exporter"
+node02/qa-n02-001 pkg openssl version=3.0.13-0ubuntu3.11 mgr=dpkg
+node02/qa-n02-002 machine complete=true root=true sudo=ok via=guest-agent tier=guest-binary os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=0
+node02/qa-n02-002 count ctr=1 ctr.system=1 ctr.user=0 ctr.k8s=0 port.tcp=3 unit.failed=0 kerr=0 vm=0
+node02/qa-n02-002 health up=2d0h load=0.20/0.20/0.10 cpus=2 psi=0.0/0.0/0.0 mem_avail=3G/4G steal=0.5% flags=ok
+node02/qa-n02-002 ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=198.51.100.12:8002->80/tcp
+node02/qa-n02-002 port tcp/22 sshd addrs=0.0.0.0,[::] unit=ssh.service user=root
+node02/qa-n02-002 port tcp/53 systemd-resolve addrs=127.0.0.53 unit=systemd-resolved.service user=systemd-resolve
+node02/qa-n02-002 port tcp/9100 node_exporter addrs=198.51.100.12 unit=node-exporter.service user=prometheus
+node02/qa-n02-002 unit system metrics-agent.service state=active enabled=enabled desc="Metrics agent"
+node02/qa-n02-002 unit system node-exporter.service state=running enabled=enabled desc="Node exporter"
+node02/qa-n02-002 pkg openssl version=3.0.13-0ubuntu3.11 mgr=dpkg
+node02/qa-n02-003 machine complete=true root=true sudo=ok via=guest-agent tier=shell-probe os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=7
+node02/qa-n02-003 count ctr=1 ctr.system=1 ctr.user=0 ctr.k8s=0 port.tcp=4 unit.failed=1 kerr=7 vm=0
+node02/qa-n02-003 health up=3d0h load=0.30/0.20/0.10 cpus=2 psi=0.0/0.0/0.0 mem_avail=3G/4G steal=0.5% flags=ok
+node02/qa-n02-003 ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=198.51.100.13:8003->80/tcp
+node02/qa-n02-003 port tcp/22 sshd addrs=0.0.0.0,[::] unit=ssh.service user=root
+node02/qa-n02-003 port tcp/53 systemd-resolve addrs=127.0.0.53 unit=systemd-resolved.service user=systemd-resolve
+node02/qa-n02-003 port tcp/4444 nc addrs=0.0.0.0 unit=metrics-agent.service user=root origin=unit
+node02/qa-n02-003 port tcp/9100 node_exporter addrs=198.51.100.13 unit=node-exporter.service user=prometheus
+node02/qa-n02-003 unit system data.mount state=failed enabled=generated desc=/data
+node02/qa-n02-003 unit system metrics-agent.service state=active enabled=enabled desc="Metrics agent"
+node02/qa-n02-003 unit system node-exporter.service state=running enabled=enabled desc="Node exporter"
+node02/qa-n02-003 pkg openssl version=3.0.13-0ubuntu3.4 mgr=dpkg
+node02/qa-n02-003 kerr "EXT4-fs error (device vdb<n>): ext<n>_find_entry:<n>" count=7 prio=err
+node02/qa-n02-004 machine complete=true root=true sudo=ok via=guest-agent tier=shell-probe os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=0 collected=containers,containers/os,ports,units,vms
+node02/qa-n02-004 count ctr=1 ctr.system=1 ctr.user=0 ctr.k8s=0 port.tcp=3 unit.failed=0 kerr=0 vm=0
+node02/qa-n02-004 health up=4d0h load=0.40/0.20/0.10 cpus=2 psi=0.0/0.0/0.0 mem_avail=300M/4G steal=14.5% flags=mem-low,steal-high
+node02/qa-n02-004 ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=198.51.100.14:8004->80/tcp
+node02/qa-n02-004 port tcp/22 sshd addrs=0.0.0.0,[::] unit=ssh.service user=root
+node02/qa-n02-004 port tcp/53 systemd-resolve addrs=127.0.0.53 unit=systemd-resolved.service user=systemd-resolve
+node02/qa-n02-004 port tcp/9100 node_exporter addrs=198.51.100.14 unit=node-exporter.service user=prometheus
+node02/qa-n02-004 unit system metrics-agent.service state=active enabled=enabled desc="Metrics agent"
+node02/qa-n02-004 unit system node-exporter.service state=running enabled=enabled desc="Node exporter"
+node02/qa-n02-004 pkg openssl version=3.0.13-0ubuntu3.11 mgr=dpkg
+node02/qa-n02-005 machine complete=true root=true sudo=ok via=guest-agent tier=shell-probe os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=0
+node02/qa-n02-005 count ctr=2 ctr.system=1 ctr.user=1 ctr.k8s=0 port.tcp=4 unit.failed=0 kerr=0 vm=0
+node02/qa-n02-005 health up=5d0h load=0.50/0.20/0.10 cpus=2 psi=0.0/0.0/0.0 mem_avail=3G/4G steal=0.5% flags=ok
+node02/qa-n02-005 ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=198.51.100.15:8005->80/tcp
+node02/qa-n02-005 ctr podman/user:mlsvc notebook image=quay.io/jupyter/base-notebook:latest state=running ports=0.0.0.0:8888->8888/tcp
+node02/qa-n02-005 port tcp/22 sshd addrs=0.0.0.0,[::] unit=ssh.service user=root
+node02/qa-n02-005 port tcp/53 systemd-resolve addrs=127.0.0.53 unit=systemd-resolved.service user=systemd-resolve
+node02/qa-n02-005 port tcp/8888 rootlessport addrs=[::] unit=podman-1219.scope user=mlsvc ctr=notebook owner=mlsvc origin=user-unit
+node02/qa-n02-005 port tcp/9100 node_exporter addrs=198.51.100.15 unit=node-exporter.service user=prometheus
+node02/qa-n02-005 unit system metrics-agent.service state=active enabled=enabled desc="Metrics agent"
+node02/qa-n02-005 unit system node-exporter.service state=running enabled=enabled desc="Node exporter"
+node02/qa-n02-005 pkg openssl version=3.0.13-0ubuntu3.11 mgr=dpkg
+node02/rhel9 machine censused=false complete=false via=guest-agent tier=agent-info hostname=rhel9-db os=rocky-9.4 kernel=5.14.0-427.el9.x86_64
+node02/rhel9 blind census contents not censused — agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)
+node03 machine complete=false root=false sudo=ok via=staged-binary os=ubuntu-24.04 kernel=6.8.0-88-generic init=systemd pkg=dpkg kerr=3812 kring=wrapped vms_filtered=7
+node03 count port.tcp=3 unit.failed=1 kerr=3812 vm=2
+node03 health up=2d7h load=40.20/38.00/30.50 cpus=16 psi=31.5/0.2/12.0 mem_avail=4G/64G swap=3G/8G steal=0.0% flags=psi-cpu,psi-io,load-high,mem-low,swap-used
+node03 vm db01 state=running vcpu=4 mem_mib=8192 cur_mib=4096 ips=192.0.2.5,192.0.2.50 agent=ok nested=guest-agent
+node03 vm lab-dark state=running agent=absent nested=no
+node03 vm lab-old state="shut off" vcpu=2 mem_mib=2048
+node03 ctr podman/system 0123456789ab-infra image=localhost/podman-pause:5.0 state=running infra=1 restarts=0 restart=no ip=198.51.100.31 net=podman
+node03 ctr podman/system redis image=docker.io/library/redis:7 state=running ports=0.0.0.0:6379->6379/tcp os=debian-12 pkg=dpkg restarts=0 restart=always ip=198.51.100.30 net=podman
+node03 ctr podman/user notes image=docker.io/library/nginx:1.27 state=exited restarts=3 restart=on-failure exit=1 net=pasta
+node03 ctr podman/user:alice "web app" image=ghcr.io/x/web:1 state=running os=unknown restarts=5 restart=always ip=192.0.2.14,198.51.100.32,2001:db8::14 net=backnet,frontnet
+node03 port tcp/22 sshd addrs=[::] unit=ssh.service user=root
+node03 port tcp/5900 qemu-system-x86 addrs=127.0.0.1 vm=db01 user=root
+node03 port tcp/6379 conmon addrs=0.0.0.0 unit=redis.service user=redis ctr=redis
+node03 unit system ghost.service state=absent
+node03 unit system metrics-agent.service state=inactive enabled=disabled desc="Metrics agent"
+node03 unit system redis.service state=running enabled=enabled desc="Redis = cache"
+node03 unit user:alice sync.service state=failed desc="Nightly sync"
+node03 pkg ghost mgr=dpkg status=absent
+node03 pkg openssl version=3.0.13-0ubuntu3 mgr=dpkg
+node03 pkg openssl version=3.0.15-1~deb12u1 mgr=dpkg ctr=redis scope=podman/system
+node03 pkg openssl mgr=rpm status=unsupported ctr="web app" scope=podman/user owner=alice
+node03 kerr "nvme nvme<n>: I/O <n> QID <n> timeout, aborting" count=3800 prio=err
+node03 kerr "NVRM: Xid (PCI:<pci>): <n>, GPU has fallen off the bus" count=1 prio=crit injected=1
+node03 blind containers/docker-system not readable — docker.sock: permission denied
+node03/db01 machine complete=true root=true sudo=ok via=guest-agent tier=guest-binary hostname=db01-os os=alpine-3.20.3 kernel=6.6.58-0-virt init=openrc pkg=apk
+node03/db01 count ctr=1 ctr.system=0 ctr.user=0 ctr.k8s=1 port.tcp=1 unit.failed=0 vm=0 ctr.restarted=1
+node03/db01 ctr containerd/k8s qdrant image=qdrant/qdrant:v1.12 state=running ns=vec pod=qdrant-0 os=alpine-3.20 pkg=apk restarts=2 restart=always ip=192.0.2.40
+node03/db01 svc k8s vec/qdrant type=NodePort ports=30633->6333/tcp,6334/tcp ext=192.0.2.10
+node03/db01 port tcp/6443 k3s-server addrs=0.0.0.0 unit=k3s.service user=k3s
+node03/db01 unit system k3s.service state=running enabled=enabled desc="Lightweight Kubernetes"
+node03/db01 pkg openssl version=3.3.2-r0 mgr=apk ctr=qdrant scope=containerd/k8s ns=vec pod=qdrant-0
+node03/lab-dark machine censused=false complete=false
+node03/lab-dark blind census contents not censused — agent not connected
+x-gone machine censused=false complete=false
+x-gone blind census session_not_found: no session named x-gone
+# totals running_ctr=9 failed_units=2 blind=5 | node02/qa-n02-001=1 podman/system:1 | node02/qa-n02-002=1 podman/system:1 | node02/qa-n02-003=1 podman/system:1 | node02/qa-n02-004=1 podman/system:1 | node02/qa-n02-005=2 podman/system:1,podman/user:mlsvc:1 | node03=2 podman/system:1,podman/user:alice:1 | node03/db01=1 containerd/k8s:1

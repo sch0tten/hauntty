@@ -1,5 +1,5 @@
 {
-  "title": "hauntty: Stateful, observable shell sessions for LLM agents",
+  "title": "hauntty: Persistent, observable shell sessions on remote hosts, for AI agents",
   "upload_type": "software",
   "creators": [
     {
@@ -9,6 +9,7 @@
     }
   ],
   "license": "Apache-2.0",
+  "notes": "The article linked as isDocumentedBy describes version 0.2.0 of the software.",
   "keywords": [
     "llm agents",
     "remote shell",

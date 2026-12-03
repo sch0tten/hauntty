@@ -1,0 +1,11 @@
+# hauntty exec by-line v1 targets=62 ok=60 failed=1 unreachable=1 skipped=1 view=by-line order=not-preserved masked=n,s,t lines=11
+ 1/62 unreachable error=guest_exec_failed reason="agent timed out"   on: hv2/vm-061
+# common: 5 lines on all 61 (--common lists them)
+ 1/61 err: Failed to connect to bus   on: hv2/vm-062
+ 1/61 rc=3   on: hv2/vm-062
+ 2/61 debug.service loaded active running   on: hv1/vm-007 hv2/vm-057
+ 3/61 backup.service loaded failed failed   on: hv1/vm-{003,023} hv2/vm-043
+58/61 backup.service loaded active running   except: hv1/vm-{003,023} hv2/vm-043
+60/61 rc=0   except: hv2/vm-062
+ 1    skipped reason="no qemu-guest-agent answering"   on: hv1/vm-070
+# 2 machine(s) were not run in (unreachable or skipped, above): the command's effect there is unknown — say so

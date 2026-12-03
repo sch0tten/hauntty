@@ -1,0 +1,55 @@
+# hauntty census by-class v1 taken=2026-12-01T09:00:00Z machines=60 read=58 unread=2 level=guests kinds=port values=port:port rows=25 saved=-
+# port: 25 classes (tcp listeners; a port one of the machine's containers publishes is written ctr:<name>)
+P0 = 22 53 9200   [25]
+P1 = 22 53 5672 9200   [8]
+P2 = 22 53 7070 9200   [3]
+P3 = 22 53 5672 7070 8060 9200   [1]
+P4 = 22 53 5672 7070 9200   [1]
+P5 = 22 53 5672 8012 9200   [1]
+P6 = 22 53 5672 8024 9200   [1]
+P7 = 22 53 5672 8036 9200   [1]
+P8 = 22 53 5672 8048 9200   [1]
+P9 = 22 53 7070 8027 9200   [1]
+P10 = 22 53 8003 9200   [1]
+P11 = 22 53 8006 9200   [1]
+P12 = 22 53 8015 9200   [1]
+P13 = 22 53 8018 9200   [1]
+P14 = 22 53 8021 9200   [1]
+P15 = 22 53 8030 9200   [1]
+P16 = 22 53 8033 9200   [1]
+P17 = 22 53 8039 9200   [1]
+P18 = 22 53 8042 9200   [1]
+P19 = 22 53 8045 9200   [1]
+P20 = 22 53 8051 9200   [1]
+P21 = 22 53 8054 9200   [1]
+P22 = 22 53 8057 9200   [1]
+P23 = 53 5672 9200   [1]
+P24 = 53 9200   [1]
+# machines: 58 read in 25 classes, each machine once (most machines first)
+25  P0   hv1/vm-{001,002,007,010,011,013,014,017,019,022,023,025,026,029} hv2/vm-{031,034,035,037,041,043,047,050,053,058,059}
+ 8  P1   hv1/vm-{004,020,028} hv2/vm-{032,040,044,052,056}
+ 3  P2   hv1/vm-005 hv2/vm-{038,049}
+ 1  P3   hv2/vm-060
+ 1  P4   hv1/vm-016
+ 1  P5   hv1/vm-012
+ 1  P6   hv1/vm-024
+ 1  P7   hv2/vm-036
+ 1  P8   hv2/vm-048
+ 1  P9   hv1/vm-027
+ 1  P10   hv1/vm-003
+ 1  P11   hv1/vm-006
+ 1  P12   hv1/vm-015
+ 1  P13   hv1/vm-018
+ 1  P14   hv1/vm-021
+ 1  P15   hv1/vm-030
+ 1  P16   hv2/vm-033
+ 1  P17   hv2/vm-039
+ 1  P18   hv2/vm-042
+ 1  P19   hv2/vm-045
+ 1  P20   hv2/vm-051
+ 1  P21   hv2/vm-054
+ 1  P22   hv2/vm-057
+ 1  P23   hv1/vm-008
+ 1  P24   hv2/vm-046
+unread: 2   hv1/vm-009 hv2/vm-055   (not in any class: not read)
+unread above: 1   hv9   (not read, so the machines under it are unknown: say so)

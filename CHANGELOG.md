@@ -5,7 +5,238 @@ All notable changes to hauntty are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.11.4] - 2026-12-03
+
+The first release since 0.2.0. This entry describes what changed from 0.2.0.
+The versions between were development builds and were not published, with
+one exception: tags v0.5.0 to v0.7.0 were public for a short time and were
+withdrawn, and those numbers will not be used again.
+
+The development between 0.2.0 and this release is not in this repository's
+git history. This changelog and the advisories in [SECURITY.md](SECURITY.md)
+are its record.
+
+### Added
+
+- **Session names.** A session has a generated name (`spectral-willow`) or
+  one given with `--name`, and `-s` takes a session ID, a name or a host. A
+  name or a host resolves only where this client bound it, through the SSH
+  target you typed (`~/.hauntty/targets.json`); a name that only a daemon
+  reports is refused (`unbound_ref`) and nothing is sent.
+- **`exec --json`**: one JSON object per command, with a documented schema;
+  failures are JSON too. `--raw` prints only the command's stdout and exits
+  with its code.
+- **`exec` options**: `--script` runs a local script in a subshell
+  (`--inline` in the session shell); `--cwd` sets the directory for one call;
+  `--max-lines`, `--tail` and `--meta-only` bound what is returned; `--queue`
+  waits behind a running command on purpose.
+- **Secrets out of the record.** `--stdin-file` feeds a payload to the
+  process without recording it, and recorded output that echoes it is
+  masked; `--redact` masks credential-shaped text. Masked output is not
+  readable until it is masked.
+- **Long output in parts.** A `read` response carries at most a frame's
+  worth of lines and says in `next_offset` where the rest starts; `hauntty
+  read`, the inlined output of `exec` and `logs` follow it.
+- **`wait --file --match`** and **`wait --until 'CMD'`**, beside `--pid` and
+  `--seq`.
+- **`push` and `pull`**: small files over the session's channel, atomic,
+  sha256-verified, at most 16 MiB.
+- **Leases.** A session lives while its client can reach it: the SSH
+  forwarder holds a lease on the daemon, and a daemon with no lease and no
+  activity for five minutes ends its sessions and exits, unless a command is
+  running.
+- **`--idle` and `--max-age`** each mean one thing: `--idle 0` closes every
+  auto session of yours on `ask`, `run` and `gc`, and `--max-age 0` accepts
+  no saved census on `ask`, `inventory` and `exec --on-ask`.
+- **`hauntty corpus`** prints the command log of the machine it runs on;
+  an entry over 1 MiB or a line that is not JSON is skipped and counted on
+  stderr.
+- **`hauntty upgrade`**: a plan of which hosts run an older daemon, carried
+  out with `--yes`, which re-creates sessions by name; `connect --upgrade`
+  for one host. Daemons report their version, and `list` and `connect` say
+  when a running daemon is older than the deployed binary.
+- **`hauntty guide`**: the operating rules for the running build, embedded
+  in the binary: a brief by default, every rule with `--contract`, the full
+  guide with `--full`. A site can append its own rules in
+  `~/.hauntty/guide.local.md`. The brief's rules are one line each in
+  capitals with the remedy (never cut, filter, redirect or parse hauntty's
+  output; one call per kind inside a guest; every question in one `ask`; a
+  fact the keys card does not list is not in the census; a change by handle
+  with `--verify`; the report with `fill`; secrets on stdin), stated in the
+  same words in the contract, the agent guide and `AGENTS.md`, and no
+  shipped example or help text pipes hauntty's output into a filter (a test
+  holds both); where the tool sees one broken as it happens, it says so in
+  one line on stderr and goes on.
+- **`hauntty health`** (load, pressure, memory, NVIDIA GPUs through NVML or
+  `nvidia-smi`) and **`hauntty capabilities`**.
+- **A guest's reply is bounded inside the guest** (3 MiB − 64 KiB, stdout
+  and stderr together, compressed where the guest has gzip), so a large
+  output no longer makes libvirt drop the domain's agent channel; a cut
+  reply says how much was written and how much came back.
+- **GPUs as census facts** (`inventory --health`, kinds `gpu` and `gpu-mig`
+  in `ask`). Cards are listed from the PCI bus, so each one is counted
+  whatever holds it, and says where it is: on the host, split into MIG
+  instances, carved into mediated devices, passed whole to a running guest,
+  or unbound. A card passed to a guest is read in that guest, through its
+  agent. Temperature, power and throttle reasons are judged against the
+  card's own limits and raise named flags. A reading the driver did not give
+  is absent and says why (`util_note`), never a zero
+  ([ADR-0008](docs/adr/0008-health-and-host-first-gpu-census.md)).
+- **`hauntty inventory`**: a live census of virtual machines, containers
+  (docker, podman rootful and rootless, Kubernetes), systemd units and
+  listening ports attributed to what owns them. Every probe records its
+  source and whether it could read, and `visibility` says whether the census
+  is complete. Facets on request: `--unit`, `--pkg`, `--kernel`, `--health`
+  (a health line per machine, and GPUs listed from the PCI bus with where
+  each card is placed). Fleet views: `--each`, `--flat`, by fact (the
+  default from three machines), `--diff` against a saved census.
+- **The census output is a data contract**: `docs/census-contract.md` and
+  JSON Schemas under `docs/schema/`, printed by `inventory --contract` and
+  `inventory --schema` (`exec --schema` for the fan-out), and held by golden
+  files. From three machines the default view is by fact, exceptions first,
+  and `--diff` on a fleet groups identical changes.
+- **`hauntty kernel`** (kernel errors from the journal or `dmesg`) and
+  **`hauntty logs`** (a bounded tail of a container's log).
+- **Guests without SSH.** From a session on a libvirt hypervisor, `hauntty
+  guest ls | exec | push | pull | deploy` reach a guest through its
+  qemu-guest-agent, with no guest credentials or network: one bounded
+  request and response, as root in the guest, never a session. A census
+  inside guests (`inventory --guests`) needs nothing of hauntty's there: by
+  default it runs one read-only script over the agent. `--vm-match` bounds
+  every guest fan-out and is enforced by the client; `--guest-parallel` sets
+  the guests in flight and halves under the hypervisor's pressure.
+- **Answers instead of raw material**
+  ([ADR-0010](docs/adr/0010-answers-not-raw-material.md)). `hauntty ask
+  <targets> '<query>'` answers questions about machines, `hauntty run
+  <targets> '<command>'` runs a command on exactly the machines named
+  (`--read-only` or `--change`, with `--verify` proving a change before and
+  after), `hauntty fill` writes a report from references to answers, and
+  `hauntty changed` diffs the targets against your first look. Targets are
+  resolved to one explicit list of machines before anything runs, and a
+  machine that cannot be read or run in stays on the list with its reason.
+  Under them: a query grammar over the census (`inventory --ask`), a
+  published port that names its container and per-machine `count` lines, a
+  fan-out to the machines an answer names (`--on`, `--on-ask`,
+  `--guests-only`, `--dry-run`), one line per distinct result of a fan-out
+  (`--by-line`), the class table (`--by-class`), agreements the operator
+  declares normal (`--agree`), outputs shaped for an agent (`--profile`), and
+  `--connect`, `--once` and `--from last`. An answer names a machine unread
+  only for a part of the census the question needs, and a long answer keeps
+  its rarest lines. A `run --read-only` on more than one machine waits a
+  short time for each machine unless `-t` is given, and names a machine that
+  did not answer in time. A question that cannot be answered as written is
+  reported in its place while the others of the call are answered, and
+  `hauntty ask --keys` lists every kind and key. A question collects only
+  what it needs, inside the guests too (a question about `vm` lines enters
+  no guest), and each machine's census says what it read (`collected=`): a
+  part it did not read is named unread, never counted as none. A listening
+  port says what started its process (`origin=`: a unit, a user's unit, a
+  container, systemd's socket activation, a login session, or none), and a
+  guest's listeners are read with `ss` where it has one. A container's
+  restart count and policy, exit status and addresses are census facts
+  (`ctr restarts>0`, `ctr ip=<addr>`). In the agent profile an answer is
+  written compactly (`ask v2`): the machines not read once per call, on one
+  line with their reasons, then each answer's lines, the rarest first, each
+  the thing and the keys asked; the census contract states every form of an
+  answer's header and an ask's exit status. After a question, the next step
+  offered is read-only. No daemon or wire change.
+- **macOS on Apple Silicon as a remote host.**
+- **A record of every command that ends**, in `session.log` and
+  `~/.hauntty/corpus.jsonl`, also when it ended without an exit code of its
+  own; the line says how (`ended`).
+- **`hauntty completion install`** writes the shell completion script.
+
+### Changed
+
+- **A busy session refuses a second command** (`error_code: session_busy`);
+  0.2.0 queued it. `--queue` queues on purpose.
+- **`waiting_input` is reported only on proof** that a process is blocked
+  reading its terminal (Linux). A process the daemon's account cannot
+  inspect, such as `sudo` at its password prompt, is `unknown` with a
+  `state_reason`, and `-y` does not answer it.
+- **`kill`** ends a spawned session alone and refuses a primary while other
+  sessions live, unless `--daemon`; the daemon enforces the same rule.
+- **`--script` runs in a subshell** by default; it ran in the session shell
+  in 0.2.0.
+- **Shell completions are written only by `hauntty completion install`**,
+  never as a side effect of the first command.
+- **Builds are reproducible.** `-trimpath`, the commit time as the build
+  date; CI builds every change on a Linux x86-64 and a macOS arm64 runner and
+  requires the same bytes. Release binaries are built only by
+  `.github/workflows/release.yml` from a tag, with an SBOM per binary,
+  `SHA256SUMS`, a Sigstore signature of the checksums and a build provenance
+  attestation per binary.
+- The module's code moved under `internal/`; hauntty has no Go API.
+- Go 1.27.4 or newer to build.
+
+### Fixed
+
+- An exit-code file caught mid-write was read as success. It is written
+  beside its name and renamed.
+- A queued command that reached its `-t` deadline interrupted the command
+  running ahead of it. It is withdrawn without touching anything else.
+- After a deadline on a shell builtin (`read`), the shell stayed redirected
+  into that command's record. Each command now runs with redirections of
+  its own.
+- A command blocked on a network socket was reported as `waiting_input`, and
+  `-y` typed `yes` at it.
+- `exec` reported success when a daemon's reply carried no exit code.
+- `exec` let a caller reuse a sequence number and overwrite that record; it
+  is refused (`seq_used`).
+- Records are opened with the same checked open as `pull`, so a FIFO
+  planted in a record directory cannot block the daemon.
+- `uninstall` failed on a host where another account had a socket name in
+  `/tmp`. It now stops only the calling account's daemon and removes only
+  what that account owns, staged binaries included.
+
+### Security
+
+hauntty adds no network listener, credential or cryptography of its own:
+the account the daemon runs as is the trust boundary
+([SECURITY.md](SECURITY.md)). Within that model, this release:
+
+- **Treats what a daemon or a remote host reports as input.** Session IDs,
+  names and platform answers are validated before they are printed for
+  `eval`, offered as completions, passed to `ssh` or turned into a path, and
+  `list` escapes what it prints. A session name or a host selects a daemon
+  only through the client's own record, never through a daemon's report: a
+  host ref is the target typed at `connect` or its host part, and the host
+  name a daemon reports is shown, never matched.
+- **Keeps other local accounts out of `/tmp`.** The client dials only
+  sockets of its own account and checks the listener's account with the
+  kernel after connecting (`SO_PEERCRED`, `LOCAL_PEERCRED`). On the remote
+  host the forward ends at the daemon's own socket under `~/.hauntty`, and
+  `/tmp/hauntty` runs only if it exists, has one hard link and is the
+  account's own regular file that no one else can write.
+- **Keeps records private**: `~/.hauntty` and every record are readable by
+  their owner only.
+- **Runs a guest-side binary as root only when it is trusted**: its digest is
+  vouched for, or only root could have placed it, and it runs from a
+  root-private copy whose digest is checked again.
+- **Contains faults**: a malformed request or guest reply costs that
+  connection or that guest, never the daemon's sessions. The parsers of
+  input from the other side have fuzz targets that run on every change.
+
+Three advisories record weaknesses found and fixed in the development
+builds: HSA-2026-001, HSA-2026-002 and HSA-2026-003
+([SECURITY.md](SECURITY.md#advisories)). Earlier versions were not examined
+again against them: treat 0.2.0, the withdrawn v0.5.0 to v0.7.0 and every
+other version before 0.11.4 as affected by all three, and upgrade.
+
+### Known limits
+
+- `run --change --verify`, `fill` with targets and `changed` around a real
+  change are tested against scripted daemons and by the end-to-end suite on
+  its generated hosts; they have not yet been run on real hosts
+  ([docs/validation.md](docs/validation.md#census-answers)).
+- `exec` and `guest exec` exit 0 when the command ran, whatever its exit
+  code: read `rc` (`exec --raw` exits with it).
+- `connect --upgrade` from a client that has no record of the running
+  daemon replaces the remote binary and is then refused; the daemon keeps
+  running the old build until `connect --sid <SID> --upgrade` restarts it.
+- For one machine of a saved census there is no view of its own: ask about
+  it by name (`hauntty ask <path> '<kind>'`), or read its lines in the saved
+  file, which all start with its path.
 
 ## [0.2.0] - 2026-05-31
 
@@ -77,9 +308,11 @@ omitted when empty). A new-version client talking to an old daemon will get an
   see [SECURITY.md](SECURITY.md). Continue to treat the daemon's UID as trusted.
 
 ### Internal
-- Added race-tested integration coverage driving real bash on a PTY:
-  `daemon/{procmon,integration,concurrency,wait}_test.go` (21 tests, all run
-  under `go test -race`). Added GitHub Actions CI (`go vet`, `go test -race`,
+- Added race-tested integration coverage driving real bash on a PTY: 21
+  tests, all run under `go test -race`, in what are now
+  `internal/daemon/{procmon,integration,wait}_test.go` (the paths have
+  moved since this release; the file of concurrency tests it also named is
+  gone). Added GitHub Actions CI (`go vet`, `go test -race`,
   cross-compile build).
 
 ## [0.1.1] - 2026-03-11
@@ -107,7 +340,7 @@ Initial public release.
 - Centralized command corpus log (`corpus.jsonl`) with filtering.
 - Shell-completion auto-install, SSH keepalive, version stamping.
 
-[Unreleased]: https://github.com/sch0tten/hauntty/compare/v0.2.0...HEAD
+[0.11.4]: https://github.com/sch0tten/hauntty/releases/tag/v0.11.4
 [0.2.0]: https://github.com/sch0tten/hauntty/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/sch0tten/hauntty/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/sch0tten/hauntty/releases/tag/v0.1.0

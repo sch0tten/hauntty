@@ -1,0 +1,20 @@
+name: Feature request
+description: A capability hauntty should have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The situation
+      description: What you were doing, and what you had to do instead. A transcript of the workaround says more than a description of the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+  - type: textarea
+    id: boundary
+    attributes:
+      label: Does it change what a daemon can reach or what a client trusts?
+      description: If it does, say how. Those changes also move SECURITY.md.

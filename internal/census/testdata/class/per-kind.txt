@@ -1,0 +1,29 @@
+# hauntty census by-class v1 taken=2026-12-01T09:00:00Z machines=60 read=58 unread=2 level=guests kinds=port,ctr,unit,pkg,kerr rows=per-kind saved=-
+# port: 10 classes (tcp listeners; a port one of the machine's containers publishes is written ctr:<name>)
+P0 = 22/sshd 53/systemd-resolve 9200/statsd   [25]   hv1/vm-{001,002,007,010,011,013,014,017,019,022,023,025,026,029} hv2/vm-{031,034,035,037,041,043,047,050,053,058,059}
+P1 = 22/sshd 53/systemd-resolve 9200/statsd ctr:front   [13]   hv1/vm-{003,006,015,018,021,030} hv2/vm-{033,039,042,045,051,054,057}
+P2 = 22/sshd 53/systemd-resolve 9200/statsd ctr:queue   [8]   hv1/vm-{004,020,028} hv2/vm-{032,040,044,052,056}
+P3 = 22/sshd 53/systemd-resolve 9200/statsd ctr:front ctr:queue   [4]   hv1/vm-{012,024} hv2/vm-{036,048}
+P4 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd   [3]   hv1/vm-005 hv2/vm-{038,049}
+P5 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:front   [1]   hv1/vm-027
+P6 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:front ctr:queue   [1]   hv2/vm-060
+P7 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:queue   [1]   hv1/vm-016
+P8 = 53/systemd-resolve 9200/statsd   [1]   hv2/vm-046
+P9 = 53/systemd-resolve 9200/statsd ctr:queue   [1]   hv1/vm-008
+# ctr: 4 classes (containers; (user:<owner>) marks a rootless one)
+C0 = (none)   [29]   hv1/vm-{001,002,005,007,010,011,013,014,017,019,022,023,025,026,029} hv2/vm-{031,034,035,037,038,041,043,046,047,049,050,053,058,059}
+C1 = front   [14]   hv1/vm-{003,006,015,018,021,027,030} hv2/vm-{033,039,042,045,051,054,057}
+C2 = queue(user:appsvc)   [10]   hv1/vm-{004,008,016,020,028} hv2/vm-{032,040,044,052,056}
+C3 = cache front queue(user:appsvc) worker   [5]   hv1/vm-{012,024} hv2/vm-{036,048,060}
+# unit: 3 classes (failed units, and each unit asked with --unit)
+U0 = logship.service=active statsd.service=running   [53]   hv1/vm-{001-006,008,011-023,025-030} hv2/vm-{031-038,040,042-054,056-060}
+U1 = logship.service=active scratch.mount=failed statsd.service=running   [3]   hv1/vm-{007,024} hv2/vm-041
+U2 = logship.service=inactive statsd.service=running   [2]   hv1/vm-010 hv2/vm-039
+# pkg: 2 classes (each package asked with --pkg)
+K0 = zlib1g=1:1.3.dfsg+really1.3.1-1   [53]   hv1/vm-{001-005,007,008,010-018,020-030} hv2/vm-{031,033-044,046-054,056,057,059,060}
+K1 = zlib1g=1:1.3.dfsg-3.1   [5]   hv1/vm-{006,019} hv2/vm-{032,045,058}
+# kerr: 2 classes (kernel error texts, masked)
+E0 = (none)   [55]   hv1/vm-{001-006,008,010-023,025-030} hv2/vm-{031-040,042-054,056-060}
+E1 = "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr <n>"   [3]   hv1/vm-{007,024} hv2/vm-041
+unread: 2   hv1/vm-009 hv2/vm-055   (not in any class: not read)
+unread above: 1   hv9   (not read, so the machines under it are unknown: say so)

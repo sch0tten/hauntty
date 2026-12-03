@@ -1,0 +1,19 @@
+# hauntty census diff v1 baseline=/c/before.json baseline_taken=2026-12-01T09:00:00Z taken=2026-12-01T10:00:00Z saved=/c/after.flat
+- hv1/vm-020 unreadable now (vm state: running → "shut off"): 8 facts not compared
+- hv2/vm-033 unreadable now (vm agent: ok → absent): 8 facts not compared
++ hv1/vm-009 readable now (vm agent: absent → ok): 8 facts not compared
+- hv1/vm-003 ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8003->8080/tcp
+- hv1/vm-003 port tcp/8003 conmon addrs=0.0.0.0 unit=front.service user=root ctr=front
++ hv2/vm-040 port tcp/2222 dropbear addrs=0.0.0.0 unit=dropbear.service user=root
++ hv2/vm-044 port tcp/2222 dropbear addrs=0.0.0.0 unit=dropbear.service user=root
+~ hv1/vm-005 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv1/vm-015 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv1/vm-025 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv1/vm-030 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv2/vm-035 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv2/vm-040 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv2/vm-045 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv2/vm-050 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+~ hv2/vm-060 unit system logship.service state=active enabled=enabled desc="Log shipper" => enabled: enabled → disabled; state: active → inactive
+# 6 change(s) of fields that move by themselves are not shown (kerr count, machine kerr, vm cur_mib): the same call with --volatile shows them
+-- 2 added, 2 removed, 9 changed, 2 machine(s) unreadable now (their facts were not compared: never report them as fixed or clean), 1 machine(s) readable now

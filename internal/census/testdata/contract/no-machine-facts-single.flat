@@ -1,0 +1,23 @@
+# hauntty census flat v1 taken=2026-12-01T10:00:00Z machines=3 complete=false saved=/home/u/.hauntty/census/x-node03/20261130T100000.000Z.flat reach=nest+agent
+node03 machine complete=false root=false sudo=ok via=staged-binary
+node03 vm lab-dark state=running agent=absent nested=no
+node03 vm lab-old state="shut off" vcpu=2 mem_mib=2048
+node03 vm db01 state=running vcpu=4 mem_mib=8192 ips=192.0.2.5,192.0.2.50 agent=ok nested=guest-agent
+node03 ctr podman/system 0123456789ab-infra image=localhost/podman-pause:5.0 state=running infra=1
+node03 ctr podman/system redis image=docker.io/library/redis:7 state=running ports=0.0.0.0:6379->6379/tcp
+node03 ctr podman/user notes image=docker.io/library/nginx:1.27 state=exited
+node03 ctr podman/user:alice "web app" image=ghcr.io/x/web:1 state=running
+node03 port tcp/22 sshd addrs=[::] unit=ssh.service
+node03 port tcp/5900 qemu-system-x86 addrs=127.0.0.1 vm=db01
+node03 port tcp/6379 conmon addrs=0.0.0.0 unit=redis.service
+node03 unit system redis.service state=running desc="Redis = cache"
+node03 unit user:alice sync.service state=failed desc="Nightly sync"
+node03 blind containers/docker-system not readable — docker.sock: permission denied
+node03/lab-dark machine censused=false complete=false
+node03/lab-dark blind census contents not censused — agent not connected
+node03/db01 machine complete=true root=true sudo=ok via=guest-agent hostname=db01-os
+node03/db01 ctr containerd/k8s qdrant image=qdrant/qdrant:v1.12 state=running ns=vec pod=qdrant-0
+node03/db01 svc k8s vec/qdrant type=NodePort ports=30633->6333/tcp,6334/tcp
+node03/db01 port tcp/6443 k3s-server addrs=0.0.0.0 unit=k3s.service
+node03/db01 unit system k3s.service state=running desc="Lightweight Kubernetes"
+# totals running_ctr=3 failed_units=1 blind=2 | node03=2 podman/system:1,podman/user:alice:1 | node03/db01=1 containerd/k8s:1

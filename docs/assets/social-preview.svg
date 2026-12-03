@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t d">
+<title id="t">hauntty</title>
+<desc id="d">hauntty: persistent, observable shell sessions on remote hosts, for AI agents.</desc>
+<!--
+  The source of the repository's social preview (Settings > General > Social
+  preview). GitHub takes a raster image there: render this file at 1280 x 640
+  and upload the result. One fixed colour scheme, because a link preview has
+  no viewer preference to follow. The name, one line, and nothing else; the
+  text stays inside GitHub's 40 pt safe border.
+-->
+<rect width="1280" height="640" fill="#0d1117"/>
+<rect x="112" y="170" width="72" height="6" fill="#9887ef"/>
+<text x="102" y="330" fill="#f0f6fc" font-size="136" font-weight="600" letter-spacing="-2"
+      font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace">hauntty</text>
+<text fill="#c3cad3" font-size="42"
+      font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+  <tspan x="112" y="418">Persistent, observable shell sessions</tspan>
+  <tspan x="112" y="474">on remote hosts, for AI agents.</tspan>
+</text>
+</svg>

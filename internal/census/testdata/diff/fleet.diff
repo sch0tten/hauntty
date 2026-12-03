@@ -1,0 +1,11 @@
+# hauntty census diff v1 baseline=/c/before.json baseline_taken=2026-12-01T09:00:00Z taken=2026-12-01T10:00:00Z saved=/c/after.flat
+# one line per distinct change: <machines> <+|-|~> <the line without its machine>   on: <machines> (--flat: one line per machine and change)
+1 - unreadable now (vm state: running → "shut off"): 8 facts not compared   on: hv1/vm-020
+1 - unreadable now (vm agent: ok → absent): 8 facts not compared   on: hv2/vm-033
+1 + readable now (vm agent: absent → ok): 8 facts not compared   on: hv1/vm-009
+9 ~ unit system logship.service => enabled: enabled → disabled; state: active → inactive   on: hv1/vm-{005,015,025,030} hv2/vm-{035,040,045,050,060}
+2 + port tcp/2222 dropbear unit=dropbear.service user=root bind=any   on: hv2/vm-{040,044}
+1 - ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8003->8080/tcp   on: hv1/vm-003
+1 - port tcp/8003 conmon unit=front.service user=root ctr=front bind=any   on: hv1/vm-003
+# 6 change(s) of fields that move by themselves are not shown (kerr count, machine kerr, vm cur_mib): the same call with --volatile shows them
+-- 2 added, 2 removed, 9 changed, 2 machine(s) unreadable now (their facts were not compared: never report them as fixed or clean), 1 machine(s) readable now

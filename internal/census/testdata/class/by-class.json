@@ -1,0 +1,477 @@
+{
+  "taken": "2026-12-01T09:00:00Z",
+  "level": "guests",
+  "machines": 60,
+  "read": 58,
+  "order": [
+    "port",
+    "ctr",
+    "unit",
+    "pkg",
+    "kerr"
+  ],
+  "kinds": {
+    "ctr": [
+      {
+        "code": "C0",
+        "values": [],
+        "count": 29
+      },
+      {
+        "code": "C1",
+        "values": [
+          "front"
+        ],
+        "count": 14
+      },
+      {
+        "code": "C2",
+        "values": [
+          "queue(user:appsvc)"
+        ],
+        "count": 10
+      },
+      {
+        "code": "C3",
+        "values": [
+          "cache",
+          "front",
+          "queue(user:appsvc)",
+          "worker"
+        ],
+        "count": 5
+      }
+    ],
+    "kerr": [
+      {
+        "code": "E0",
+        "values": [],
+        "count": 55
+      },
+      {
+        "code": "E1",
+        "values": [
+          "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr \u003cn\u003e"
+        ],
+        "count": 3
+      }
+    ],
+    "pkg": [
+      {
+        "code": "K0",
+        "values": [
+          "zlib1g=1:1.3.dfsg+really1.3.1-1"
+        ],
+        "count": 53
+      },
+      {
+        "code": "K1",
+        "values": [
+          "zlib1g=1:1.3.dfsg-3.1"
+        ],
+        "count": 5
+      }
+    ],
+    "port": [
+      {
+        "code": "P0",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "9200/statsd"
+        ],
+        "count": 25
+      },
+      {
+        "code": "P1",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "9200/statsd",
+          "ctr:front"
+        ],
+        "count": 13
+      },
+      {
+        "code": "P2",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "9200/statsd",
+          "ctr:queue"
+        ],
+        "count": 8
+      },
+      {
+        "code": "P3",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "9200/statsd",
+          "ctr:front",
+          "ctr:queue"
+        ],
+        "count": 4
+      },
+      {
+        "code": "P4",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "7070/beacon",
+          "9200/statsd"
+        ],
+        "count": 3
+      },
+      {
+        "code": "P5",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "7070/beacon",
+          "9200/statsd",
+          "ctr:front"
+        ],
+        "count": 1
+      },
+      {
+        "code": "P6",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "7070/beacon",
+          "9200/statsd",
+          "ctr:front",
+          "ctr:queue"
+        ],
+        "count": 1
+      },
+      {
+        "code": "P7",
+        "values": [
+          "22/sshd",
+          "53/systemd-resolve",
+          "7070/beacon",
+          "9200/statsd",
+          "ctr:queue"
+        ],
+        "count": 1
+      },
+      {
+        "code": "P8",
+        "values": [
+          "53/systemd-resolve",
+          "9200/statsd"
+        ],
+        "count": 1
+      },
+      {
+        "code": "P9",
+        "values": [
+          "53/systemd-resolve",
+          "9200/statsd",
+          "ctr:queue"
+        ],
+        "count": 1
+      }
+    ],
+    "unit": [
+      {
+        "code": "U0",
+        "values": [
+          "logship.service=active",
+          "statsd.service=running"
+        ],
+        "count": 53
+      },
+      {
+        "code": "U1",
+        "values": [
+          "logship.service=active",
+          "scratch.mount=failed",
+          "statsd.service=running"
+        ],
+        "count": 3
+      },
+      {
+        "code": "U2",
+        "values": [
+          "logship.service=inactive",
+          "statsd.service=running"
+        ],
+        "count": 2
+      }
+    ]
+  },
+  "rows": [
+    {
+      "handle": "r1",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P0",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-001",
+        "hv1/vm-002",
+        "hv1/vm-011",
+        "hv1/vm-013",
+        "hv1/vm-014",
+        "hv1/vm-017",
+        "hv1/vm-022",
+        "hv1/vm-023",
+        "hv1/vm-025",
+        "hv1/vm-026",
+        "hv1/vm-029",
+        "hv2/vm-031",
+        "hv2/vm-034",
+        "hv2/vm-035",
+        "hv2/vm-037",
+        "hv2/vm-043",
+        "hv2/vm-047",
+        "hv2/vm-050",
+        "hv2/vm-053",
+        "hv2/vm-059"
+      ]
+    },
+    {
+      "handle": "r2",
+      "classes": {
+        "ctr": "C1",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P1",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-003",
+        "hv1/vm-015",
+        "hv1/vm-018",
+        "hv1/vm-021",
+        "hv1/vm-030",
+        "hv2/vm-033",
+        "hv2/vm-042",
+        "hv2/vm-051",
+        "hv2/vm-054",
+        "hv2/vm-057"
+      ]
+    },
+    {
+      "handle": "r3",
+      "classes": {
+        "ctr": "C2",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P2",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-004",
+        "hv1/vm-020",
+        "hv1/vm-028",
+        "hv2/vm-040",
+        "hv2/vm-044",
+        "hv2/vm-052",
+        "hv2/vm-056"
+      ]
+    },
+    {
+      "handle": "r4",
+      "classes": {
+        "ctr": "C3",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P3",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-012",
+        "hv2/vm-036",
+        "hv2/vm-048"
+      ]
+    },
+    {
+      "handle": "r5",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P4",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-005",
+        "hv2/vm-038",
+        "hv2/vm-049"
+      ]
+    },
+    {
+      "handle": "r6",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E0",
+        "pkg": "K1",
+        "port": "P0",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-019",
+        "hv2/vm-058"
+      ]
+    },
+    {
+      "handle": "r7",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E1",
+        "pkg": "K0",
+        "port": "P0",
+        "unit": "U1"
+      },
+      "machines": [
+        "hv1/vm-007",
+        "hv2/vm-041"
+      ]
+    },
+    {
+      "handle": "r8",
+      "classes": {
+        "ctr": "C1",
+        "kerr": "E0",
+        "pkg": "K1",
+        "port": "P1",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-006",
+        "hv2/vm-045"
+      ]
+    },
+    {
+      "handle": "r9",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P0",
+        "unit": "U2"
+      },
+      "machines": [
+        "hv1/vm-010"
+      ]
+    },
+    {
+      "handle": "r10",
+      "classes": {
+        "ctr": "C1",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P1",
+        "unit": "U2"
+      },
+      "machines": [
+        "hv2/vm-039"
+      ]
+    },
+    {
+      "handle": "r11",
+      "classes": {
+        "ctr": "C2",
+        "kerr": "E0",
+        "pkg": "K1",
+        "port": "P2",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv2/vm-032"
+      ]
+    },
+    {
+      "handle": "r12",
+      "classes": {
+        "ctr": "C3",
+        "kerr": "E1",
+        "pkg": "K0",
+        "port": "P3",
+        "unit": "U1"
+      },
+      "machines": [
+        "hv1/vm-024"
+      ]
+    },
+    {
+      "handle": "r13",
+      "classes": {
+        "ctr": "C1",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P5",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-027"
+      ]
+    },
+    {
+      "handle": "r14",
+      "classes": {
+        "ctr": "C3",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P6",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv2/vm-060"
+      ]
+    },
+    {
+      "handle": "r15",
+      "classes": {
+        "ctr": "C2",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P7",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-016"
+      ]
+    },
+    {
+      "handle": "r16",
+      "classes": {
+        "ctr": "C0",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P8",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv2/vm-046"
+      ]
+    },
+    {
+      "handle": "r17",
+      "classes": {
+        "ctr": "C2",
+        "kerr": "E0",
+        "pkg": "K0",
+        "port": "P9",
+        "unit": "U0"
+      },
+      "machines": [
+        "hv1/vm-008"
+      ]
+    }
+  ],
+  "unread": [
+    "hv1/vm-009",
+    "hv2/vm-055"
+  ],
+  "unread_above": [
+    "hv9"
+  ]
+}

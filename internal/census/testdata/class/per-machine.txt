@@ -1,0 +1,88 @@
+# hauntty census by-class v1 taken=2026-12-01T09:00:00Z machines=60 read=58 unread=2 level=guests kinds=port,ctr,unit,pkg,kerr rows=per-machine saved=-
+# port: 10 classes (tcp listeners; a port one of the machine's containers publishes is written ctr:<name>)
+P0 = 22/sshd 53/systemd-resolve 9200/statsd   [25]
+P1 = 22/sshd 53/systemd-resolve 9200/statsd ctr:front   [13]
+P2 = 22/sshd 53/systemd-resolve 9200/statsd ctr:queue   [8]
+P3 = 22/sshd 53/systemd-resolve 9200/statsd ctr:front ctr:queue   [4]
+P4 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd   [3]
+P5 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:front   [1]
+P6 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:front ctr:queue   [1]
+P7 = 22/sshd 53/systemd-resolve 7070/beacon 9200/statsd ctr:queue   [1]
+P8 = 53/systemd-resolve 9200/statsd   [1]
+P9 = 53/systemd-resolve 9200/statsd ctr:queue   [1]
+# ctr: 4 classes (containers; (user:<owner>) marks a rootless one)
+C0 = (none)   [29]
+C1 = front   [14]
+C2 = queue(user:appsvc)   [10]
+C3 = cache front queue(user:appsvc) worker   [5]
+# unit: 3 classes (failed units, and each unit asked with --unit)
+U0 = logship.service=active statsd.service=running   [53]
+U1 = logship.service=active scratch.mount=failed statsd.service=running   [3]
+U2 = logship.service=inactive statsd.service=running   [2]
+# pkg: 2 classes (each package asked with --pkg)
+K0 = zlib1g=1:1.3.dfsg+really1.3.1-1   [53]
+K1 = zlib1g=1:1.3.dfsg-3.1   [5]
+# kerr: 2 classes (kernel error texts, masked)
+E0 = (none)   [55]
+E1 = "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr <n>"   [3]
+# machines: 58 read, one line each (port ctr unit pkg kerr)
+hv1/vm-001 P0 C0 U0 K0 E0
+hv1/vm-002 P0 C0 U0 K0 E0
+hv1/vm-003 P1 C1 U0 K0 E0
+hv1/vm-004 P2 C2 U0 K0 E0
+hv1/vm-005 P4 C0 U0 K0 E0
+hv1/vm-006 P1 C1 U0 K1 E0
+hv1/vm-007 P0 C0 U1 K0 E1
+hv1/vm-008 P9 C2 U0 K0 E0
+hv1/vm-010 P0 C0 U2 K0 E0
+hv1/vm-011 P0 C0 U0 K0 E0
+hv1/vm-012 P3 C3 U0 K0 E0
+hv1/vm-013 P0 C0 U0 K0 E0
+hv1/vm-014 P0 C0 U0 K0 E0
+hv1/vm-015 P1 C1 U0 K0 E0
+hv1/vm-016 P7 C2 U0 K0 E0
+hv1/vm-017 P0 C0 U0 K0 E0
+hv1/vm-018 P1 C1 U0 K0 E0
+hv1/vm-019 P0 C0 U0 K1 E0
+hv1/vm-020 P2 C2 U0 K0 E0
+hv1/vm-021 P1 C1 U0 K0 E0
+hv1/vm-022 P0 C0 U0 K0 E0
+hv1/vm-023 P0 C0 U0 K0 E0
+hv1/vm-024 P3 C3 U1 K0 E1
+hv1/vm-025 P0 C0 U0 K0 E0
+hv1/vm-026 P0 C0 U0 K0 E0
+hv1/vm-027 P5 C1 U0 K0 E0
+hv1/vm-028 P2 C2 U0 K0 E0
+hv1/vm-029 P0 C0 U0 K0 E0
+hv1/vm-030 P1 C1 U0 K0 E0
+hv2/vm-031 P0 C0 U0 K0 E0
+hv2/vm-032 P2 C2 U0 K1 E0
+hv2/vm-033 P1 C1 U0 K0 E0
+hv2/vm-034 P0 C0 U0 K0 E0
+hv2/vm-035 P0 C0 U0 K0 E0
+hv2/vm-036 P3 C3 U0 K0 E0
+hv2/vm-037 P0 C0 U0 K0 E0
+hv2/vm-038 P4 C0 U0 K0 E0
+hv2/vm-039 P1 C1 U2 K0 E0
+hv2/vm-040 P2 C2 U0 K0 E0
+hv2/vm-041 P0 C0 U1 K0 E1
+hv2/vm-042 P1 C1 U0 K0 E0
+hv2/vm-043 P0 C0 U0 K0 E0
+hv2/vm-044 P2 C2 U0 K0 E0
+hv2/vm-045 P1 C1 U0 K1 E0
+hv2/vm-046 P8 C0 U0 K0 E0
+hv2/vm-047 P0 C0 U0 K0 E0
+hv2/vm-048 P3 C3 U0 K0 E0
+hv2/vm-049 P4 C0 U0 K0 E0
+hv2/vm-050 P0 C0 U0 K0 E0
+hv2/vm-051 P1 C1 U0 K0 E0
+hv2/vm-052 P2 C2 U0 K0 E0
+hv2/vm-053 P0 C0 U0 K0 E0
+hv2/vm-054 P1 C1 U0 K0 E0
+hv2/vm-056 P2 C2 U0 K0 E0
+hv2/vm-057 P1 C1 U0 K0 E0
+hv2/vm-058 P0 C0 U0 K1 E0
+hv2/vm-059 P0 C0 U0 K0 E0
+hv2/vm-060 P6 C3 U0 K0 E0
+unread: 2   hv1/vm-009 hv2/vm-055   (not in any class: not read)
+unread above: 1   hv9   (not read, so the machines under it are unknown: say so)

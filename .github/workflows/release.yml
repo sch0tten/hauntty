@@ -1,0 +1,241 @@
+name: Release
+
+# Release binaries are built here and nowhere else: from a tag, on a clean
+# runner, with the Go version go.mod states, without a build cache.
+#
+#   build     tests the tagged commit, builds the three binaries, writes an
+#             SBOM per binary and SHA256SUMS over every file of the release.
+#             It runs the repository's code, so it holds a read-only token.
+#   publish   runs none of the repository's Go code. It signs SHA256SUMS,
+#             attests the binaries, and opens a DRAFT release whose notes are
+#             the CHANGELOG.md entry of the tag plus the verification commands
+#             this job has just run itself.
+#
+# A maintainer reads the draft and publishes it. A public tag is permanent:
+# the Go checksum database records it the first time anyone fetches it.
+#
+# Signing and attesting happen only in a public repository. A keyless
+# signature writes the repository and workflow names into a public
+# transparency log, and for a repository owned by a user account GitHub
+# offers attestations only when it is public. Anywhere else (a mirror that is
+# not public, say) the workflow still builds, checksums and drafts the
+# release, and the notes say what is missing.
+#
+# workflow_dispatch runs everything except the draft release, to exercise the
+# workflow without a tag.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: test, build, checksum
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the tagged commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the version stamp is `git describe`
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # a release is built from the checkout and the module proxy only
+
+      # Before the three minutes of tests: a tag with no changelog entry, or
+      # with one whose heading still says "Unreleased", is not a release.
+      - name: the changelog has a dated entry for this tag
+        if: github.event_name == 'push'
+        run: python3 tools/ci/release-notes.py --tag "$GITHUB_REF_NAME" --check
+
+      - name: test the commit being released
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: third-party licences are current
+        run: tools/third-party-licenses.sh --check
+
+      - name: build
+        run: make build-all
+
+      - name: the embedded version is the tag
+        if: github.event_name == 'push'
+        run: |
+          got=$(./hauntty version | head -1)
+          case "$got" in
+            *"${GITHUB_REF_NAME}"*) echo "$got" ;;
+            *) echo "::error::binary reports '$got', tag is ${GITHUB_REF_NAME}"; exit 1 ;;
+          esac
+
+      - name: SBOM (linux/amd64)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: hauntty-linux-amd64
+          format: spdx-json
+          output-file: hauntty-linux-amd64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SBOM (linux/arm64)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: hauntty-linux-arm64
+          format: spdx-json
+          output-file: hauntty-linux-arm64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: SBOM (darwin/arm64)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: hauntty-darwin-arm64
+          format: spdx-json
+          output-file: hauntty-darwin-arm64.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: collect the release files
+        run: |
+          mkdir dist
+          cp hauntty-linux-amd64 hauntty-linux-arm64 hauntty-darwin-arm64 \
+             hauntty-linux-amd64.spdx.json hauntty-linux-arm64.spdx.json hauntty-darwin-arm64.spdx.json \
+             LICENSE NOTICE THIRD_PARTY_LICENSES dist/
+
+      # One file names every file of the release, so one signature covers the
+      # binaries, their SBOMs and the licence texts.
+      - name: checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: sign, attest, draft
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the draft release
+      id-token: write # the OIDC token that keyless signing and attestation exchange for a certificate
+      attestations: write # store the build provenance attestations
+    env:
+      PUBLIC: ${{ github.repository_visibility == 'public' }}
+    steps:
+      # For CHANGELOG.md and the notes script; nothing from the checkout is
+      # compiled or executed besides that script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+
+      - name: the files are the ones the build job checksummed
+        working-directory: dist
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          # ...and nothing else came along with them.
+          test "$(find . -type f ! -name SHA256SUMS | wc -l)" -eq "$(wc -l < SHA256SUMS)"
+
+      - name: build provenance
+        if: env.PUBLIC == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/hauntty-linux-amd64
+            dist/hauntty-linux-arm64
+            dist/hauntty-darwin-arm64
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.PUBLIC == 'true'
+      - name: sign the checksums (keyless)
+        if: env.PUBLIC == 'true'
+        working-directory: dist
+        run: cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+
+      # The notes print these two commands. Running them here, on the files
+      # about to be published, is what makes the notes true.
+      - name: verify the signature and the attestation as a user would
+        if: env.PUBLIC == 'true'
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cosign verify-blob SHA256SUMS \
+            --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          # An attestation can take a few seconds to become readable.
+          for f in hauntty-linux-amd64 hauntty-linux-arm64 hauntty-darwin-arm64; do
+            for attempt in 1 2 3 4; do
+              gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" && continue 2
+              sleep $((attempt * 5))
+            done
+            echo "::error::the attestation of $f does not verify"; exit 1
+          done
+
+      - name: not signed, not attested
+        if: env.PUBLIC != 'true'
+        run: |
+          echo "::notice::This repository is not public: SHA256SUMS is not signed and the binaries are not attested. The release notes say so."
+
+      - name: release notes
+        run: |
+          # On a tag, the notes of that tag. On a manual run, of the newest
+          # version in the changelog, to exercise the script; that entry may
+          # still be waiting for its date.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tag=$GITHUB_REF_NAME
+            args=(--tag "$tag" --repo "$GITHUB_REPOSITORY")
+          else
+            tag=v$(sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' CHANGELOG.md | head -1)
+            args=(--tag "$tag" --repo "$GITHUB_REPOSITORY" --undated-ok)
+          fi
+          if [ "$PUBLIC" = true ]; then
+            args+=(--signed-by "${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}" --attested)
+          fi
+          python3 tools/ci/release-notes.py "${args[@]}" > notes.md
+          {
+            echo "### Release files"
+            echo
+            echo '```'
+            ls -l dist
+            echo '```'
+            echo
+            echo "### Release notes for $tag"
+            echo
+            cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > existing 2>/dev/null; then
+            echo "::error::a release for $GITHUB_REF_NAME already exists (draft: $(cat existing)). Delete it to let this workflow create it; nothing was changed."
+            exit 1
+          fi
+          flags=(--draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md)
+          # v1.2.3-rc.1 and the like are pre-releases.
+          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*

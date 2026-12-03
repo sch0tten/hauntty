@@ -1,0 +1,46 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=82 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=2
+[u1] unread 3, not checked (say so) — agent=absent: hv1/slateottera hv2/{ambermossa,galecranea}
+# [a1] ctr name=app by image   77 of 77 read [u1]
+[a1.1] 1 image=registry.test/app:0.7-old name=app   on: hv2/reefcranea
+[a1.2] 1 image=registry.test/app:0.8-old name=app   on: hv2/opalcranea
+[a1.3] 1 image=registry.test/app:0.9-old name=app   on: hv2/frostcranea
+[a1.4] 2 image=registry.test/app:1.0 name=app   on: hv1/{amberottera,cedarottera}
+[a1.5] 2 image=registry.test/app:1.1 name=app   on: hv1/{duskottera,emberottera}
+[a1.6] 2 image=registry.test/app:1.10 name=app   on: hv1/{emberlakea,frostlakea}
+[a1.7] 2 image=registry.test/app:1.11 name=app   on: hv1/{galelakea,opallakea}
+[a1.8] 2 image=registry.test/app:1.12 name=app   on: hv1/{reeflakea,slatelakea}
+[a1.9] 2 image=registry.test/app:1.13 name=app   on: hv1/{amberflinta,cedarflinta}
+[a1.10] 2 image=registry.test/app:1.14 name=app   on: hv1/{duskflinta,emberflinta}
+[a1.11] 2 image=registry.test/app:1.15 name=app   on: hv1/{frostflinta,galeflinta}
+[a1.12] 2 image=registry.test/app:1.16 name=app   on: hv1/{opalflinta,reefflinta}
+[a1.13] 2 image=registry.test/app:1.17 name=app   on: hv1/{ambervalea,slateflinta}
+[a1.14] 2 image=registry.test/app:1.18 name=app   on: hv1/{cedarvalea,duskvalea}
+[a1.15] 2 image=registry.test/app:1.19 name=app   on: hv1/embervalea hv2/frostvalea
+[a1.16] 2 image=registry.test/app:1.2 name=app   on: hv1/{frostottera,galeottera}
+[a1.17] 2 image=registry.test/app:1.20 name=app   on: hv2/{galevalea,opalvalea}
+[a1.18] 2 image=registry.test/app:1.21 name=app   on: hv2/{reefvalea,slatevalea}
+[a1.19] 2 image=registry.test/app:1.22 name=app   on: hv2/{amberterna,cedarterna}
+[a1.20] 2 image=registry.test/app:1.23 name=app   on: hv2/{duskterna,emberterna}
+[a1.21] 2 image=registry.test/app:1.24 name=app   on: hv2/{frostterna,galeterna}
+[a1.22] 2 image=registry.test/app:1.25 name=app   on: hv2/{opalterna,reefterna}
+[a1.23] 2 image=registry.test/app:1.26 name=app   on: hv2/{cedarmossa,slateterna}
+[a1.24] 2 image=registry.test/app:1.27 name=app   on: hv2/{duskmossa,embermossa}
+[a1.25] 2 image=registry.test/app:1.28 name=app   on: hv2/{frostmossa,galemossa}
+[a1.26] 2 image=registry.test/app:1.29 name=app   on: hv2/{opalmossa,reefmossa}
+[a1.27] 2 image=registry.test/app:1.3 name=app   on: hv1/{opalottera,reefottera}
+[a1.28] 2 image=registry.test/app:1.30 name=app   on: hv2/{amberwrena,slatemossa}
+[a1.29] 2 image=registry.test/app:1.31 name=app   on: hv2/{cedarwrena,duskwrena}
+[a1.30] 2 image=registry.test/app:1.32 name=app   on: hv2/{emberwrena,frostwrena}
+[a1.31] 2 image=registry.test/app:1.33 name=app   on: hv2/{galewrena,opalwrena}
+[a1.32] 2 image=registry.test/app:1.34 name=app   on: hv2/{reefwrena,slatewrena}
+[a1.33] 2 image=registry.test/app:1.35 name=app   on: hv2/{ambercranea,cedarcranea}
+[a1.34] 2 image=registry.test/app:1.36 name=app   on: hv2/{duskcranea,embercranea}
+[a1.35] 2 image=registry.test/app:1.4 name=app   on: hv1/{amberherona,cedarherona}
+[a1.36] 2 image=registry.test/app:1.5 name=app   on: hv1/{duskherona,emberherona}
+[a1.37] 2 image=registry.test/app:1.6 name=app   on: hv1/{frostherona,galeherona}
+[a1.38] 2 image=registry.test/app:1.7 name=app   on: hv1/{opalherona,reefherona}
+[a1.39] 2 image=registry.test/app:1.8 name=app   on: hv1/{amberlakea,slateherona}
+[a1.40] 2 image=registry.test/app:1.9 name=app   on: hv1/{cedarlakea,dusklakea}
+# [a2] port tcp/22   74 of 77 read [u1]
+74 tcp/22 sshd user=root bind=any   (names: --json)
+# note: a line that ends (names: --json) has more machines than fit in the output budget: --json lists them, {{a<k>.<n>}} writes them into a report (hauntty fill), or narrow the question

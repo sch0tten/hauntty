@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="304" viewBox="0 0 480 304" role="img" aria-labelledby="t d">
+<title id="t">Same model, same 400-VM audit: model cost and elapsed time per run, plain SSH and hauntty</title>
+<desc id="d">Two panels of horizontal bars, the same model on the same 400-VM audit, 3 runs per arm. Model cost per run: plain SSH $2.04 (runs $1.69, $2.35, $2.09), hauntty $1.25 (runs $1.36, $1.14, $1.25), 39% lower. Elapsed time per run: plain SSH 623 s (runs 530, 834, 506 s), hauntty 374 s (runs 351, 361, 410 s), 40% lower. Lab-controlled fleet, one task; limits in docs/results.md.</desc>
+<style>
+  .card { fill: #ffffff; stroke: #d1d9e0; }
+  .ink  { fill: #1f2328; }
+  .ink2 { fill: #59636e; }
+  .base { stroke: #818b98; stroke-width: 1; }
+  .ssh  { fill: #f47230; }
+  .ht   { fill: #257de0; }
+  .run  { fill: #1f2328; stroke: #ffffff; stroke-width: 2; }
+  .range { stroke: #1f2328; stroke-width: 1.5; }
+  @media (prefers-color-scheme: dark) {
+    .card { fill: #0d1117; stroke: #3d444d; }
+    .ink  { fill: #e6edf3; }
+    .ink2 { fill: #9198a1; }
+    .base { stroke: #656c76; }
+    .ssh  { fill: #e76624; }
+    .ht   { fill: #338ced; }
+    .run  { fill: #e6edf3; stroke: #0d1117; }
+    .range { stroke: #e6edf3; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; }
+</style>
+<rect class="card" x="0.5" y="0.5" width="479" height="303" rx="8" stroke-width="1"/>
+<text x="20" y="32" class="ink" font-size="18" font-weight="600" text-anchor="start">Same model, same 400-VM audit</text>
+<text x="20" y="54" class="ink2" font-size="13" font-weight="400" text-anchor="start">bar and number: mean of 3 runs · dots: each run</text>
+<text x="20" y="94" class="ink" font-size="15" font-weight="600" text-anchor="start">Model cost per run</text>
+<text x="460" y="94" class="ink" font-size="16" font-weight="700" text-anchor="end">−39%</text>
+<text x="102" y="122" class="ink" font-size="15" font-weight="400" text-anchor="end">plain SSH</text>
+<path d="M112,106 H335.8 Q339.8,106 339.8,110 V124 Q339.8,128 335.8,128 H112 Z" class="ssh"><title>Model cost per run, plain SSH: mean $2.04 of 3 runs ($1.69, $2.35, $2.09)</title></path>
+<line x1="300.7" y1="117" x2="374.4" y2="117" class="range"/>
+<circle cx="300.7" cy="117" r="4.5" class="run"><title>Model cost per run, one plain SSH run: $1.69</title></circle>
+<circle cx="374.4" cy="117" r="4.5" class="run"><title>Model cost per run, one plain SSH run: $2.35</title></circle>
+<circle cx="345.4" cy="117" r="4.5" class="run"><title>Model cost per run, one plain SSH run: $2.09</title></circle>
+<text x="460" y="123" class="ink" font-size="16" font-weight="700" text-anchor="end">$2.04</text>
+<text x="102" y="154" class="ink" font-size="15" font-weight="400" text-anchor="end">hauntty</text>
+<path d="M112,138 H247.583 Q251.583,138 251.583,142 V156 Q251.583,160 247.583,160 H112 Z" class="ht"><title>Model cost per run, hauntty: mean $1.25 of 3 runs ($1.36, $1.14, $1.25)</title></path>
+<line x1="239.3" y1="149" x2="263.9" y2="149" class="range"/>
+<circle cx="263.9" cy="149" r="4.5" class="run"><title>Model cost per run, one hauntty run: $1.36</title></circle>
+<circle cx="239.3" cy="149" r="4.5" class="run"><title>Model cost per run, one hauntty run: $1.14</title></circle>
+<circle cx="251.6" cy="149" r="4.5" class="run"><title>Model cost per run, one hauntty run: $1.25</title></circle>
+<text x="460" y="155" class="ink" font-size="16" font-weight="700" text-anchor="end">$1.25</text>
+<line x1="112" y1="100" x2="112" y2="166" class="base"/>
+<text x="20" y="196" class="ink" font-size="15" font-weight="600" text-anchor="start">Elapsed time per run</text>
+<text x="460" y="196" class="ink" font-size="16" font-weight="700" text-anchor="end">−40%</text>
+<text x="102" y="224" class="ink" font-size="15" font-weight="400" text-anchor="end">plain SSH</text>
+<path d="M112,208 H293.516 Q297.516,208 297.516,212 V226 Q297.516,230 293.516,230 H112 Z" class="ssh"><title>Elapsed time per run, plain SSH: mean 623 s of 3 runs (530 s, 834 s, 506 s)</title></path>
+<line x1="262.6" y1="219" x2="360.4" y2="219" class="range"/>
+<circle cx="269.8" cy="219" r="4.5" class="run"><title>Elapsed time per run, one plain SSH run: 530 s</title></circle>
+<circle cx="360.4" cy="219" r="4.5" class="run"><title>Elapsed time per run, one plain SSH run: 834 s</title></circle>
+<circle cx="262.6" cy="219" r="4.5" class="run"><title>Elapsed time per run, one plain SSH run: 506 s</title></circle>
+<text x="460" y="225" class="ink" font-size="16" font-weight="700" text-anchor="end">623 s</text>
+<text x="102" y="256" class="ink" font-size="15" font-weight="400" text-anchor="end">hauntty</text>
+<path d="M112,240 H219.369 Q223.369,240 223.369,244 V258 Q223.369,262 219.369,262 H112 Z" class="ht"><title>Elapsed time per run, hauntty: mean 374 s of 3 runs (351 s, 361 s, 410 s)</title></path>
+<line x1="216.5" y1="251" x2="234.1" y2="251" class="range"/>
+<circle cx="216.5" cy="251" r="4.5" class="run"><title>Elapsed time per run, one hauntty run: 351 s</title></circle>
+<circle cx="219.6" cy="251" r="4.5" class="run"><title>Elapsed time per run, one hauntty run: 361 s</title></circle>
+<circle cx="234.1" cy="251" r="4.5" class="run"><title>Elapsed time per run, one hauntty run: 410 s</title></circle>
+<text x="460" y="257" class="ink" font-size="16" font-weight="700" text-anchor="end">374 s</text>
+<line x1="112" y1="202" x2="112" y2="268" class="base"/>
+<text x="20" y="288" class="ink2" font-size="12" font-weight="400" text-anchor="start">Lab-controlled fleet, one task · limits: docs/results.md</text>
+</svg>

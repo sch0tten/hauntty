@@ -1,0 +1,43 @@
+name: Bug report
+description: Something hauntty did that it should not have, or did not do that it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security issues do not belong here: see SECURITY.md for the private channel.
+        Remove host names, addresses, user names and anything secret from what you paste.
+  - type: input
+    id: version
+    attributes:
+      label: hauntty version
+      description: Output of `hauntty version`, and of `hauntty list` if the daemon's version differs
+    validations:
+      required: true
+  - type: input
+    id: platforms
+    attributes:
+      label: Client and remote platform
+      placeholder: "client: macOS 15 arm64; remote: Ubuntu 24.04 amd64"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands. `--json` output is the most useful form.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Daemon log
+      description: The relevant lines of `~/.hauntty/hauntty.log` on the remote host, if any
+      render: text

@@ -1,0 +1,186 @@
+{
+  "baseline": "/c/before.json",
+  "baseline_taken": "2026-12-01T09:00:00Z",
+  "taken": "2026-12-01T10:00:00Z",
+  "saved": "/c/after.flat",
+  "added": [
+    "hv2/vm-040 port tcp/2222 dropbear addrs=0.0.0.0 unit=dropbear.service user=root",
+    "hv2/vm-044 port tcp/2222 dropbear addrs=0.0.0.0 unit=dropbear.service user=root"
+  ],
+  "removed": [
+    "hv1/vm-003 ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8003-\u003e8080/tcp",
+    "hv1/vm-003 port tcp/8003 conmon addrs=0.0.0.0 unit=front.service user=root ctr=front"
+  ],
+  "changed": [
+    {
+      "key": "hv1/vm-005 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv1/vm-015 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv1/vm-025 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv1/vm-030 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv2/vm-035 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv2/vm-040 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv2/vm-045 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv2/vm-050 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    },
+    {
+      "key": "hv2/vm-060 unit system logship.service",
+      "from": {
+        "enabled": "enabled",
+        "state": "active"
+      },
+      "to": {
+        "enabled": "disabled",
+        "state": "inactive"
+      }
+    }
+  ],
+  "readability": [
+    {
+      "machine": "hv1/vm-020",
+      "now": "unreadable",
+      "why": "vm state: running → \"shut off\"",
+      "facts": 8
+    },
+    {
+      "machine": "hv2/vm-033",
+      "now": "unreadable",
+      "why": "vm agent: ok → absent",
+      "facts": 8
+    },
+    {
+      "machine": "hv1/vm-009",
+      "now": "readable",
+      "why": "vm agent: absent → ok",
+      "facts": 8
+    }
+  ],
+  "groups": [
+    {
+      "sign": "~",
+      "change": "unit system logship.service =\u003e enabled: enabled → disabled; state: active → inactive",
+      "count": 9,
+      "machines": [
+        "hv1/vm-005",
+        "hv1/vm-015",
+        "hv1/vm-025",
+        "hv1/vm-030",
+        "hv2/vm-035",
+        "hv2/vm-040",
+        "hv2/vm-045",
+        "hv2/vm-050",
+        "hv2/vm-060"
+      ]
+    },
+    {
+      "sign": "+",
+      "change": "port tcp/2222 dropbear unit=dropbear.service user=root bind=any",
+      "count": 2,
+      "machines": [
+        "hv2/vm-040",
+        "hv2/vm-044"
+      ]
+    },
+    {
+      "sign": "-",
+      "change": "ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8003-\u003e8080/tcp",
+      "count": 1,
+      "machines": [
+        "hv1/vm-003"
+      ]
+    },
+    {
+      "sign": "-",
+      "change": "port tcp/8003 conmon unit=front.service user=root ctr=front bind=any",
+      "count": 1,
+      "machines": [
+        "hv1/vm-003"
+      ]
+    }
+  ],
+  "summary": {
+    "added": 2,
+    "removed": 2,
+    "changed": 9,
+    "unreadable": 2,
+    "readable": 1,
+    "volatile_skipped": 6
+  }
+}

@@ -1,0 +1,1469 @@
+{
+  "$defs": {
+    "AccessInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "root": {
+          "type": "boolean"
+        },
+        "sudo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "root",
+        "sudo"
+      ],
+      "type": "object"
+    },
+    "ContainerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "exit_code": {
+          "type": "integer"
+        },
+        "finished_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "networks": {
+          "items": {
+            "$ref": "#/$defs/ContainerNet"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "os": {
+          "$ref": "#/$defs/ContainerOS"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "packages": {
+          "items": {
+            "$ref": "#/$defs/PackageInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pod": {
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "restart_policy": {
+          "type": "string"
+        },
+        "restarts": {
+          "type": "integer"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "image",
+        "name",
+        "runtime",
+        "scope",
+        "state",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ContainerNet": {
+      "additionalProperties": true,
+      "properties": {
+        "ip": {
+          "type": "string"
+        },
+        "ipv6": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ContainerOS": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "pkg": {
+          "type": "string"
+        },
+        "version_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "ECCInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "aggregate_corrected": {
+          "type": "integer"
+        },
+        "aggregate_uncorrected": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "volatile_corrected": {
+          "type": "integer"
+        },
+        "volatile_uncorrected": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "GPUCard": {
+      "additionalProperties": true,
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "info": {
+          "$ref": "#/$defs/GPUInfo"
+        },
+        "iommu_group": {
+          "type": "string"
+        },
+        "mig": {
+          "items": {
+            "$ref": "#/$defs/GPUInstance"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "pci": {
+          "type": "string"
+        },
+        "placement": {
+          "type": "string"
+        },
+        "procs": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reserved_for": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "telemetry": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        },
+        "vgpus": {
+          "items": {
+            "$ref": "#/$defs/GPUMdev"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "device",
+        "driver",
+        "flags",
+        "pci",
+        "placement",
+        "vendor"
+      ],
+      "type": "object"
+    },
+    "GPUInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "bar1_total_mib": {
+          "type": "integer"
+        },
+        "bar1_used_mib": {
+          "type": "integer"
+        },
+        "clock_graphics_mhz": {
+          "type": "integer"
+        },
+        "clock_max_mem_mhz": {
+          "type": "integer"
+        },
+        "clock_max_sm_mhz": {
+          "type": "integer"
+        },
+        "clock_mem_mhz": {
+          "type": "integer"
+        },
+        "clock_sm_mhz": {
+          "type": "integer"
+        },
+        "clock_video_mhz": {
+          "type": "integer"
+        },
+        "compute_mode": {
+          "type": "string"
+        },
+        "ecc": {
+          "$ref": "#/$defs/ECCInfo"
+        },
+        "fan_speed_pct": {
+          "type": "integer"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "mem_free_mib": {
+          "type": "integer"
+        },
+        "mem_reserved_mib": {
+          "type": "integer"
+        },
+        "mem_total_mib": {
+          "type": "integer"
+        },
+        "mem_used_mib": {
+          "type": "integer"
+        },
+        "mig": {
+          "items": {
+            "$ref": "#/$defs/GPUInstance"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mig_enabled": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nvlink_active_links": {
+          "type": "integer"
+        },
+        "pci_bus_id": {
+          "type": "string"
+        },
+        "pcie_gen": {
+          "type": "integer"
+        },
+        "pcie_max_gen": {
+          "type": "integer"
+        },
+        "pcie_max_width": {
+          "type": "integer"
+        },
+        "pcie_rx_mbps": {
+          "type": "integer"
+        },
+        "pcie_tx_mbps": {
+          "type": "integer"
+        },
+        "pcie_width": {
+          "type": "integer"
+        },
+        "perf_state": {
+          "type": "string"
+        },
+        "persistence_mode": {
+          "type": "boolean"
+        },
+        "power_default_limit_w": {
+          "type": "number"
+        },
+        "power_limit_w": {
+          "type": "number"
+        },
+        "power_max_limit_w": {
+          "type": "number"
+        },
+        "power_min_limit_w": {
+          "type": "number"
+        },
+        "power_w": {
+          "type": "number"
+        },
+        "processes": {
+          "items": {
+            "$ref": "#/$defs/GPUProcess"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "processes_note": {
+          "type": "string"
+        },
+        "remapped_rows": {
+          "$ref": "#/$defs/RemappedRows"
+        },
+        "serial": {
+          "type": "string"
+        },
+        "temp_c": {
+          "type": "integer"
+        },
+        "temp_shutdown_c": {
+          "type": "integer"
+        },
+        "temp_slowdown_c": {
+          "type": "integer"
+        },
+        "throttle_mask": {
+          "type": "integer"
+        },
+        "throttle_mask_read": {
+          "type": "boolean"
+        },
+        "throttle_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "util_decoder_pct": {
+          "type": "integer"
+        },
+        "util_encoder_pct": {
+          "type": "integer"
+        },
+        "util_gpu_pct": {
+          "type": "integer"
+        },
+        "util_mem_pct": {
+          "type": "integer"
+        },
+        "util_note": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "name"
+      ],
+      "type": "object"
+    },
+    "GPUInstance": {
+      "additionalProperties": true,
+      "properties": {
+        "compute_instance_id": {
+          "type": "integer"
+        },
+        "gpu_instance_id": {
+          "type": "integer"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "mem_total_mib": {
+          "type": "integer"
+        },
+        "mem_used_mib": {
+          "type": "integer"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "type": "object"
+    },
+    "GPUMdev": {
+      "additionalProperties": true,
+      "properties": {
+        "domain": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uuid"
+      ],
+      "type": "object"
+    },
+    "GPUProcess": {
+      "additionalProperties": true,
+      "properties": {
+        "compute_instance_id": {
+          "type": "integer"
+        },
+        "gpu_instance_id": {
+          "type": "integer"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "used_mem_mib": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pid"
+      ],
+      "type": "object"
+    },
+    "GuestAgent": {
+      "additionalProperties": true,
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "exec": {
+          "type": "boolean"
+        },
+        "file_io": {
+          "type": "boolean"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "present": {
+          "type": "boolean"
+        },
+        "reply": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "exec",
+        "file_io",
+        "present"
+      ],
+      "type": "object"
+    },
+    "GuestBin": {
+      "additionalProperties": true,
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "trust": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "version_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current",
+        "path"
+      ],
+      "type": "object"
+    },
+    "HealthThresholds": {
+      "additionalProperties": true,
+      "properties": {
+        "gpu_busy_util_pct": {
+          "type": "integer"
+        },
+        "gpu_clock_low_pct": {
+          "type": "number"
+        },
+        "gpu_hot_margin_c": {
+          "type": "integer"
+        },
+        "gpu_power_max_pct": {
+          "type": "number"
+        },
+        "gpu_throttle_informational": {
+          "type": "string"
+        },
+        "gpu_throttle_mask": {
+          "type": "string"
+        },
+        "load_per_cpu": {
+          "type": "number"
+        },
+        "mem_avail_pct": {
+          "type": "number"
+        },
+        "psi_cpu": {
+          "type": "number"
+        },
+        "psi_io": {
+          "type": "number"
+        },
+        "psi_mem": {
+          "type": "number"
+        },
+        "steal_pct": {
+          "type": "number"
+        },
+        "swap_used_pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "gpu_busy_util_pct",
+        "gpu_clock_low_pct",
+        "gpu_hot_margin_c",
+        "gpu_power_max_pct",
+        "gpu_throttle_informational",
+        "gpu_throttle_mask",
+        "load_per_cpu",
+        "mem_avail_pct",
+        "psi_cpu",
+        "psi_io",
+        "psi_mem",
+        "steal_pct",
+        "swap_used_pct"
+      ],
+      "type": "object"
+    },
+    "InventoryInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/AccessInfo"
+        },
+        "collected": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "containers": {
+          "items": {
+            "$ref": "#/$defs/ContainerInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "gpus": {
+          "items": {
+            "$ref": "#/$defs/GPUCard"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "guest_parallel": {
+          "type": "integer"
+        },
+        "guest_parallel_min": {
+          "type": "integer"
+        },
+        "health": {
+          "$ref": "#/$defs/MachineHealth"
+        },
+        "health_thresholds": {
+          "$ref": "#/$defs/HealthThresholds"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "k8s_services": {
+          "items": {
+            "$ref": "#/$defs/K8sService"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kernel": {
+          "$ref": "#/$defs/KernelBrief"
+        },
+        "machine_id": {
+          "type": "string"
+        },
+        "os": {
+          "$ref": "#/$defs/OSInfo"
+        },
+        "packages": {
+          "items": {
+            "$ref": "#/$defs/PackageInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/PortInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pressure_guard": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/SourceInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "staged": {
+          "$ref": "#/$defs/StagedInfo"
+        },
+        "taken_at": {
+          "type": "string"
+        },
+        "throttled": {
+          "type": "number"
+        },
+        "units": {
+          "items": {
+            "$ref": "#/$defs/UnitInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "units_stock": {
+          "type": "integer"
+        },
+        "via": {
+          "type": "string"
+        },
+        "visibility": {
+          "$ref": "#/$defs/Visibility"
+        },
+        "vm_match": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vms": {
+          "items": {
+            "$ref": "#/$defs/VMInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vms_filtered": {
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hostname",
+        "sources",
+        "taken_at"
+      ],
+      "type": "object"
+    },
+    "K8sService": {
+      "additionalProperties": true,
+      "properties": {
+        "cluster_ip": {
+          "type": "string"
+        },
+        "external_ips": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/K8sServicePort"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "namespace",
+        "type"
+      ],
+      "type": "object"
+    },
+    "K8sServicePort": {
+      "additionalProperties": true,
+      "properties": {
+        "node_port": {
+          "type": "integer"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "protocol": {
+          "type": "string"
+        },
+        "target_port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "port",
+        "protocol"
+      ],
+      "type": "object"
+    },
+    "KernelBrief": {
+      "additionalProperties": true,
+      "properties": {
+        "errors": {
+          "type": "integer"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/KernelBriefGroup"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "groups_truncated": {
+          "type": "integer"
+        },
+        "injected": {
+          "type": "integer"
+        },
+        "ring_wrapped": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "errors",
+        "groups",
+        "ring_wrapped"
+      ],
+      "type": "object"
+    },
+    "KernelBriefGroup": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "prio": {
+          "type": "string"
+        },
+        "userspace_injected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "count",
+        "msg",
+        "prio"
+      ],
+      "type": "object"
+    },
+    "MachineHealth": {
+      "additionalProperties": true,
+      "properties": {
+        "cpus": {
+          "type": "integer"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "load": {
+          "items": {
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mem_avail_kb": {
+          "type": "integer"
+        },
+        "mem_total_kb": {
+          "type": "integer"
+        },
+        "psi": {
+          "$ref": "#/$defs/PressureTriple"
+        },
+        "steal_pct": {
+          "type": "number"
+        },
+        "swap_total_kb": {
+          "type": "integer"
+        },
+        "swap_used_kb": {
+          "type": "integer"
+        },
+        "uptime_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "flags"
+      ],
+      "type": "object"
+    },
+    "OSInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "init": {
+          "type": "string"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "pkg": {
+          "type": "string"
+        },
+        "pretty": {
+          "type": "string"
+        },
+        "version_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "init",
+        "pkg"
+      ],
+      "type": "object"
+    },
+    "PackageInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "manager": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "installed",
+            "absent",
+            "unsupported"
+          ],
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "manager",
+        "name",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PortInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "addr": {
+          "type": "string"
+        },
+        "comm": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer"
+        },
+        "port": {
+          "type": "integer"
+        },
+        "proto": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "vm": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "addr",
+        "port",
+        "proto",
+        "uid"
+      ],
+      "type": "object"
+    },
+    "PressureTriple": {
+      "additionalProperties": true,
+      "properties": {
+        "cpu": {
+          "type": "number"
+        },
+        "io": {
+          "type": "number"
+        },
+        "mem": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "cpu",
+        "io",
+        "mem"
+      ],
+      "type": "object"
+    },
+    "RemappedRows": {
+      "additionalProperties": true,
+      "properties": {
+        "correctable": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "uncorrectable": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "correctable",
+        "failed",
+        "pending",
+        "uncorrectable"
+      ],
+      "type": "object"
+    },
+    "SourceInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "area",
+        "status"
+      ],
+      "type": "object"
+    },
+    "StagedInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "daemon_version": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "pushed": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "UnitInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "desc": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "string"
+        },
+        "named": {
+          "type": "boolean"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "sub": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "state",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "VMInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/GuestAgent"
+        },
+        "cur_mib": {
+          "type": "integer"
+        },
+        "deployed": {
+          "type": "boolean"
+        },
+        "hauntty": {
+          "$ref": "#/$defs/GuestBin"
+        },
+        "ips": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mem_mib": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nest_info": {
+          "type": "string"
+        },
+        "nest_note": {
+          "type": "string"
+        },
+        "nested": {
+          "$ref": "#/$defs/InventoryInfo"
+        },
+        "nested_tier": {
+          "enum": [
+            "guest-binary",
+            "shell-probe",
+            "agent-info"
+          ],
+          "type": "string"
+        },
+        "nested_via": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "uuid": {
+          "type": "string"
+        },
+        "vcpu": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "state"
+      ],
+      "type": "object"
+    },
+    "Visibility": {
+      "additionalProperties": true,
+      "properties": {
+        "blind_spots": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "blind_spots",
+        "complete"
+      ],
+      "type": "object"
+    },
+    "eachCoverage": {
+      "additionalProperties": true,
+      "properties": {
+        "covered_by": {
+          "type": "string"
+        },
+        "domains": {
+          "type": "integer"
+        },
+        "guest_parallel": {
+          "type": "integer"
+        },
+        "guest_parallel_min": {
+          "type": "integer"
+        },
+        "hypervisor": {
+          "type": "string"
+        },
+        "list_attempts": {
+          "type": "integer"
+        },
+        "list_failed": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "pressure_guard": {
+          "type": "string"
+        },
+        "ran": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "throttled": {
+          "type": "number"
+        },
+        "vm_match": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vms_filtered": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "domains",
+        "hypervisor",
+        "ran",
+        "running",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "invFleet": {
+      "additionalProperties": true,
+      "properties": {
+        "covered": {
+          "items": {
+            "$ref": "#/$defs/eachCoverage"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/$defs/invFleetError"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "machines": {
+          "items": {
+            "$ref": "#/$defs/InventoryInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "reach": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/invFleetSummary"
+        },
+        "taken_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "machines",
+        "summary",
+        "taken_at"
+      ],
+      "type": "object"
+    },
+    "invFleetError": {
+      "additionalProperties": true,
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error",
+        "error_code",
+        "target"
+      ],
+      "type": "object"
+    },
+    "invFleetSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "blind_spots": {
+          "type": "integer"
+        },
+        "censused": {
+          "type": "integer"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "machines": {
+          "type": "integer"
+        },
+        "targets": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "blind_spots",
+        "censused",
+        "complete",
+        "failed",
+        "machines",
+        "targets"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/census-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/InventoryInfo"
+    },
+    {
+      "$ref": "#/$defs/invFleet"
+    }
+  ],
+  "description": "One host's census (guests nested under vms[].nested), or with --each a fleet: {taken_at, machines[], errors[], summary}. Properties are only ever added within v1; ignore the ones you do not know. See `hauntty inventory --contract`.",
+  "title": "hauntty census (inventory --json), contract v1"
+}

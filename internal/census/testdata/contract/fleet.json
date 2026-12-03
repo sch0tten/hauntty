@@ -1,0 +1,1657 @@
+{
+  "taken_at": "2026-12-01T18:00:00Z",
+  "reach": "nest+agent+match=lab-*+health+kernel+pkg=ghost,openssl+unit=ghost.service,metrics-agent.service",
+  "machines": [
+    {
+      "hostname": "node02",
+      "taken_at": "2026-12-01T18:00:00Z",
+      "access": {
+        "root": false,
+        "sudo": "ok"
+      },
+      "vms": [
+        {
+          "name": "app01",
+          "state": "running",
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "shell-probe",
+          "nested": {
+            "hostname": "app01",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "gpus",
+                "source": "shell",
+                "status": "ok"
+              }
+            ],
+            "health": {
+              "uptime_s": 300,
+              "load": [
+                0,
+                0.01,
+                0
+              ],
+              "cpus": 4,
+              "mem_avail_kb": 143360,
+              "mem_total_kb": 344064,
+              "steal_pct": 12.5,
+              "flags": [
+                "steal-high"
+              ]
+            },
+            "gpus": [
+              {
+                "pci": "0000:07:00.0",
+                "vendor": "10de",
+                "device": "2bb5",
+                "driver": "none",
+                "placement": "",
+                "telemetry": "unavailable",
+                "flags": []
+              }
+            ]
+          }
+        },
+        {
+          "name": "qa-n02-001",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 4096,
+          "ips": [
+            "198.51.100.11"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "hauntty": {
+            "path": "/tmp/hauntty-agent",
+            "version": "hauntty v0.11.1 (e31f, 2026-12-01)",
+            "current": false,
+            "trust": "root"
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "shell-probe",
+          "nest_info": "a hauntty is in this guest (v0.11.1 at /tmp/hauntty-agent) and predates --health, --kernel, --pkg, --unit: bypassed — the read-only script answered instead (--deploy places this build)",
+          "nested": {
+            "hostname": "qa-n02-001",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "podman",
+                "scope": "system",
+                "id": "000000000001",
+                "name": "web1",
+                "image": "docker.io/library/nginx:alpine",
+                "state": "running",
+                "status": "Up 1 hours",
+                "ports": [
+                  "198.51.100.11:8001->80/tcp"
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp6",
+                "addr": "::",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "127.0.0.53",
+                "port": 53,
+                "uid": 0,
+                "user": "systemd-resolve",
+                "comm": "systemd-resolve",
+                "unit": "systemd-resolved.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "198.51.100.11",
+                "port": 9100,
+                "uid": 0,
+                "user": "prometheus",
+                "comm": "node_exporter",
+                "unit": "node-exporter.service"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "absent"
+              }
+            ],
+            "units": [
+              {
+                "unit": "node-exporter.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Node exporter",
+                "enabled": "enabled"
+              },
+              {
+                "unit": "metrics-agent.service",
+                "scope": "system",
+                "state": "active",
+                "desc": "Metrics agent",
+                "enabled": "enabled",
+                "named": true,
+                "sub": "running"
+              }
+            ],
+            "os": {
+              "id": "ubuntu",
+              "version_id": "24.04",
+              "kernel": "6.8.0-88-generic",
+              "init": "systemd",
+              "pkg": "dpkg"
+            },
+            "packages": [
+              {
+                "name": "openssl",
+                "version": "3.0.13-0ubuntu3.11",
+                "manager": "dpkg",
+                "status": "installed"
+              }
+            ],
+            "kernel": {
+              "errors": 0,
+              "ring_wrapped": false,
+              "groups": []
+            },
+            "health": {
+              "uptime_s": 86400,
+              "load": [
+                0.1,
+                0.2,
+                0.1
+              ],
+              "cpus": 2,
+              "psi": {
+                "cpu": 0,
+                "mem": 0,
+                "io": 0
+              },
+              "mem_avail_kb": 3145728,
+              "mem_total_kb": 4194304,
+              "steal_pct": 0.5,
+              "flags": []
+            }
+          }
+        },
+        {
+          "name": "qa-n02-002",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 4096,
+          "ips": [
+            "198.51.100.12"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "guest-binary",
+          "nested": {
+            "hostname": "qa-n02-002",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "podman",
+                "scope": "system",
+                "id": "000000000002",
+                "name": "web1",
+                "image": "docker.io/library/nginx:alpine",
+                "state": "running",
+                "status": "Up 2 hours",
+                "ports": [
+                  "198.51.100.12:8002->80/tcp"
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp6",
+                "addr": "::",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "127.0.0.53",
+                "port": 53,
+                "uid": 0,
+                "user": "systemd-resolve",
+                "comm": "systemd-resolve",
+                "unit": "systemd-resolved.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "198.51.100.12",
+                "port": 9100,
+                "uid": 0,
+                "user": "prometheus",
+                "comm": "node_exporter",
+                "unit": "node-exporter.service"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "absent"
+              }
+            ],
+            "units": [
+              {
+                "unit": "node-exporter.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Node exporter",
+                "enabled": "enabled"
+              },
+              {
+                "unit": "metrics-agent.service",
+                "scope": "system",
+                "state": "active",
+                "desc": "Metrics agent",
+                "enabled": "enabled",
+                "named": true,
+                "sub": "running"
+              }
+            ],
+            "os": {
+              "id": "ubuntu",
+              "version_id": "24.04",
+              "kernel": "6.8.0-88-generic",
+              "init": "systemd",
+              "pkg": "dpkg"
+            },
+            "packages": [
+              {
+                "name": "openssl",
+                "version": "3.0.13-0ubuntu3.11",
+                "manager": "dpkg",
+                "status": "installed"
+              }
+            ],
+            "kernel": {
+              "errors": 0,
+              "ring_wrapped": false,
+              "groups": []
+            },
+            "health": {
+              "uptime_s": 172800,
+              "load": [
+                0.2,
+                0.2,
+                0.1
+              ],
+              "cpus": 2,
+              "psi": {
+                "cpu": 0,
+                "mem": 0,
+                "io": 0
+              },
+              "mem_avail_kb": 3145728,
+              "mem_total_kb": 4194304,
+              "steal_pct": 0.5,
+              "flags": []
+            }
+          }
+        },
+        {
+          "name": "qa-n02-003",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 4096,
+          "ips": [
+            "198.51.100.13"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "shell-probe",
+          "nested": {
+            "hostname": "qa-n02-003",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "podman",
+                "scope": "system",
+                "id": "000000000003",
+                "name": "web1",
+                "image": "docker.io/library/nginx:alpine",
+                "state": "running",
+                "status": "Up 3 hours",
+                "ports": [
+                  "198.51.100.13:8003->80/tcp"
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp6",
+                "addr": "::",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "127.0.0.53",
+                "port": 53,
+                "uid": 0,
+                "user": "systemd-resolve",
+                "comm": "systemd-resolve",
+                "unit": "systemd-resolved.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "198.51.100.13",
+                "port": 9100,
+                "uid": 0,
+                "user": "prometheus",
+                "comm": "node_exporter",
+                "unit": "node-exporter.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 4444,
+                "uid": 0,
+                "user": "root",
+                "comm": "nc",
+                "unit": "metrics-agent.service",
+                "origin": "unit"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "absent"
+              }
+            ],
+            "units": [
+              {
+                "unit": "node-exporter.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Node exporter",
+                "enabled": "enabled"
+              },
+              {
+                "unit": "metrics-agent.service",
+                "scope": "system",
+                "state": "active",
+                "desc": "Metrics agent",
+                "enabled": "enabled",
+                "named": true,
+                "sub": "running"
+              },
+              {
+                "unit": "data.mount",
+                "scope": "system",
+                "state": "failed",
+                "desc": "/data",
+                "enabled": "generated"
+              }
+            ],
+            "os": {
+              "id": "ubuntu",
+              "version_id": "24.04",
+              "kernel": "6.8.0-88-generic",
+              "init": "systemd",
+              "pkg": "dpkg"
+            },
+            "packages": [
+              {
+                "name": "openssl",
+                "version": "3.0.13-0ubuntu3.4",
+                "manager": "dpkg",
+                "status": "installed"
+              }
+            ],
+            "kernel": {
+              "errors": 7,
+              "ring_wrapped": false,
+              "groups": [
+                {
+                  "msg": "EXT4-fs error (device vdb<n>): ext<n>_find_entry:<n>",
+                  "count": 7,
+                  "prio": "err"
+                }
+              ]
+            },
+            "health": {
+              "uptime_s": 259200,
+              "load": [
+                0.30000000000000004,
+                0.2,
+                0.1
+              ],
+              "cpus": 2,
+              "psi": {
+                "cpu": 0,
+                "mem": 0,
+                "io": 0
+              },
+              "mem_avail_kb": 3145728,
+              "mem_total_kb": 4194304,
+              "steal_pct": 0.5,
+              "flags": []
+            }
+          }
+        },
+        {
+          "name": "qa-n02-004",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 4096,
+          "ips": [
+            "198.51.100.14"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "shell-probe",
+          "nested": {
+            "hostname": "qa-n02-004",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "podman",
+                "scope": "system",
+                "id": "000000000004",
+                "name": "web1",
+                "image": "docker.io/library/nginx:alpine",
+                "state": "running",
+                "status": "Up 4 hours",
+                "ports": [
+                  "198.51.100.14:8004->80/tcp"
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp6",
+                "addr": "::",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "127.0.0.53",
+                "port": 53,
+                "uid": 0,
+                "user": "systemd-resolve",
+                "comm": "systemd-resolve",
+                "unit": "systemd-resolved.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "198.51.100.14",
+                "port": 9100,
+                "uid": 0,
+                "user": "prometheus",
+                "comm": "node_exporter",
+                "unit": "node-exporter.service"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "absent"
+              }
+            ],
+            "units": [
+              {
+                "unit": "node-exporter.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Node exporter",
+                "enabled": "enabled"
+              },
+              {
+                "unit": "metrics-agent.service",
+                "scope": "system",
+                "state": "active",
+                "desc": "Metrics agent",
+                "enabled": "enabled",
+                "named": true,
+                "sub": "running"
+              }
+            ],
+            "os": {
+              "id": "ubuntu",
+              "version_id": "24.04",
+              "kernel": "6.8.0-88-generic",
+              "init": "systemd",
+              "pkg": "dpkg"
+            },
+            "packages": [
+              {
+                "name": "openssl",
+                "version": "3.0.13-0ubuntu3.11",
+                "manager": "dpkg",
+                "status": "installed"
+              }
+            ],
+            "kernel": {
+              "errors": 0,
+              "ring_wrapped": false,
+              "groups": []
+            },
+            "health": {
+              "uptime_s": 345600,
+              "load": [
+                0.4,
+                0.2,
+                0.1
+              ],
+              "cpus": 2,
+              "psi": {
+                "cpu": 0,
+                "mem": 0,
+                "io": 0
+              },
+              "mem_avail_kb": 307200,
+              "mem_total_kb": 4194304,
+              "steal_pct": 14.5,
+              "flags": [
+                "mem-low",
+                "steal-high"
+              ]
+            },
+            "collected": [
+              "containers",
+              "containers/os",
+              "ports",
+              "units",
+              "vms"
+            ]
+          }
+        },
+        {
+          "name": "qa-n02-005",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 4096,
+          "ips": [
+            "198.51.100.15"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "shell-probe",
+          "nested": {
+            "hostname": "qa-n02-005",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "podman",
+                "scope": "system",
+                "id": "000000000005",
+                "name": "web1",
+                "image": "docker.io/library/nginx:alpine",
+                "state": "running",
+                "status": "Up 5 hours",
+                "ports": [
+                  "198.51.100.15:8005->80/tcp"
+                ]
+              },
+              {
+                "runtime": "podman",
+                "scope": "user",
+                "owner": "mlsvc",
+                "id": "0000bbbb2222",
+                "name": "notebook",
+                "image": "quay.io/jupyter/base-notebook:latest",
+                "state": "running",
+                "status": "",
+                "ports": [
+                  "0.0.0.0:8888->8888/tcp"
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp6",
+                "addr": "::",
+                "port": 22,
+                "uid": 0,
+                "user": "root",
+                "comm": "sshd",
+                "unit": "ssh.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "127.0.0.53",
+                "port": 53,
+                "uid": 0,
+                "user": "systemd-resolve",
+                "comm": "systemd-resolve",
+                "unit": "systemd-resolved.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "198.51.100.15",
+                "port": 9100,
+                "uid": 0,
+                "user": "prometheus",
+                "comm": "node_exporter",
+                "unit": "node-exporter.service"
+              },
+              {
+                "proto": "tcp",
+                "addr": "::",
+                "port": 8888,
+                "uid": 0,
+                "user": "mlsvc",
+                "comm": "rootlessport",
+                "unit": "podman-1219.scope",
+                "origin": "user-unit"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "absent"
+              }
+            ],
+            "units": [
+              {
+                "unit": "node-exporter.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Node exporter",
+                "enabled": "enabled"
+              },
+              {
+                "unit": "metrics-agent.service",
+                "scope": "system",
+                "state": "active",
+                "desc": "Metrics agent",
+                "enabled": "enabled",
+                "named": true,
+                "sub": "running"
+              }
+            ],
+            "os": {
+              "id": "ubuntu",
+              "version_id": "24.04",
+              "kernel": "6.8.0-88-generic",
+              "init": "systemd",
+              "pkg": "dpkg"
+            },
+            "packages": [
+              {
+                "name": "openssl",
+                "version": "3.0.13-0ubuntu3.11",
+                "manager": "dpkg",
+                "status": "installed"
+              }
+            ],
+            "kernel": {
+              "errors": 0,
+              "ring_wrapped": false,
+              "groups": []
+            },
+            "health": {
+              "uptime_s": 432000,
+              "load": [
+                0.5,
+                0.2,
+                0.1
+              ],
+              "cpus": 2,
+              "psi": {
+                "cpu": 0,
+                "mem": 0,
+                "io": 0
+              },
+              "mem_avail_kb": 3145728,
+              "mem_total_kb": 4194304,
+              "steal_pct": 0.5,
+              "flags": []
+            }
+          }
+        },
+        {
+          "name": "rhel9",
+          "state": "running",
+          "vcpu": 4,
+          "mem_mib": 8192,
+          "agent": {
+            "present": true,
+            "detail": "agent answers but guest-exec is disabled in this image",
+            "exec": false,
+            "file_io": false
+          },
+          "nested_via": "guest-agent",
+          "nested_tier": "agent-info",
+          "nest_note": "agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)",
+          "nested": {
+            "hostname": "rhel9-db",
+            "taken_at": "",
+            "sources": null,
+            "os": {
+              "id": "rocky",
+              "version_id": "9.4",
+              "kernel": "5.14.0-427.el9.x86_64",
+              "init": "",
+              "pkg": ""
+            }
+          }
+        },
+        {
+          "name": "dark",
+          "state": "running",
+          "vcpu": 2,
+          "mem_mib": 2048,
+          "agent": {
+            "present": false,
+            "detail": "agent not answering",
+            "exec": false,
+            "file_io": false
+          }
+        },
+        {
+          "name": "cvm-a",
+          "state": "shut off",
+          "vcpu": 8,
+          "mem_mib": 32768
+        }
+      ],
+      "ports": [
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5900,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "app01",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5901,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "qa-n02-001",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5902,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "qa-n02-002",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5903,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "qa-n02-003",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5904,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "qa-n02-004",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5905,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "qa-n02-005",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5906,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "rhel9",
+          "origin": "unit"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5907,
+          "uid": 0,
+          "user": "libvirt-qemu",
+          "comm": "qemu-system-x86",
+          "vm": "dark",
+          "origin": "unit"
+        }
+      ],
+      "sources": [
+        {
+          "area": "units",
+          "status": "ok"
+        },
+        {
+          "area": "gpus",
+          "source": "sysfs",
+          "status": "ok"
+        }
+      ],
+      "visibility": {
+        "complete": false,
+        "blind_spots": [
+          "vm rhel9: contents not censused — agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)",
+          "vm dark: contents not censused — agent not answering"
+        ]
+      },
+      "via": "staged-binary",
+      "os": {
+        "id": "ubuntu",
+        "version_id": "24.04",
+        "kernel": "6.8.0-88-generic",
+        "arch": "x86_64",
+        "init": "systemd",
+        "pkg": "dpkg"
+      },
+      "health": {
+        "uptime_s": 64140,
+        "load": [
+          0.49,
+          0.98,
+          1.17
+        ],
+        "cpus": 32,
+        "psi": {
+          "cpu": 0,
+          "mem": 0,
+          "io": 0
+        },
+        "mem_avail_kb": 37748736,
+        "mem_total_kb": 97517568,
+        "swap_total_kb": 8388608,
+        "steal_pct": 0,
+        "flags": []
+      },
+      "gpus": [
+        {
+          "pci": "0000:01:00.0",
+          "vendor": "10de",
+          "device": "2bb5",
+          "name": "Example GPU 96G",
+          "driver": "nvidia",
+          "placement": "host",
+          "source": "nvml",
+          "info": {
+            "index": 0,
+            "name": "Example GPU 96G",
+            "util_gpu_pct": 97,
+            "util_mem_pct": 0,
+            "mem_used_mib": 1,
+            "mem_total_mib": 97887,
+            "temp_c": 91,
+            "temp_slowdown_c": 95,
+            "power_w": 598,
+            "power_limit_w": 600,
+            "power_default_limit_w": 600,
+            "clock_sm_mhz": 1500,
+            "clock_max_sm_mhz": 2400,
+            "perf_state": "P0",
+            "throttle_mask": 96,
+            "throttle_mask_read": true,
+            "pcie_gen": 3,
+            "pcie_width": 16,
+            "pcie_max_gen": 5,
+            "pcie_max_width": 16
+          },
+          "reasons": [
+            "sw-thermal",
+            "hw-thermal"
+          ],
+          "procs": [
+            "appd"
+          ],
+          "flags": [
+            "gpu-throttled",
+            "gpu-hot",
+            "gpu-power-max",
+            "gpu-clock-low",
+            "gpu-link-degraded"
+          ]
+        },
+        {
+          "pci": "0000:41:00.0",
+          "vendor": "10de",
+          "device": "2bb5",
+          "name": "Example GPU 96G",
+          "driver": "nvidia",
+          "placement": "host+mig",
+          "source": "nvml",
+          "info": {
+            "index": 0,
+            "name": "Example GPU 96G",
+            "util_gpu_pct": 0,
+            "util_mem_pct": 0,
+            "mem_used_mib": 1,
+            "mem_total_mib": 97887,
+            "temp_c": 35,
+            "temp_slowdown_c": 95,
+            "power_w": 32.4,
+            "power_limit_w": 300,
+            "power_default_limit_w": 600,
+            "perf_state": "P8",
+            "mig_enabled": true,
+            "throttle_mask": 1024,
+            "throttle_mask_read": true,
+            "pcie_gen": 1,
+            "pcie_width": 16,
+            "pcie_max_gen": 5,
+            "pcie_max_width": 16
+          },
+          "mig": [
+            {
+              "index": 0,
+              "profile": "1g.24gb",
+              "mem_used_mib": 0,
+              "mem_total_mib": 24576
+            },
+            {
+              "index": 1,
+              "profile": "1g.24gb",
+              "mem_used_mib": 2048,
+              "mem_total_mib": 24576
+            }
+          ],
+          "flags": [
+            "gpu-capped"
+          ]
+        },
+        {
+          "pci": "0000:81:00.0",
+          "vendor": "10de",
+          "device": "2bb5",
+          "name": "Example GPU 96G",
+          "driver": "vfio-pci",
+          "placement": "vm:app01",
+          "telemetry": "in-guest",
+          "flags": []
+        },
+        {
+          "pci": "0000:c1:00.0",
+          "vendor": "10de",
+          "device": "1eb8",
+          "driver": "vfio-pci",
+          "placement": "unbound",
+          "reserved_for": [
+            "cvm-a",
+            "cvm-b"
+          ],
+          "telemetry": "unavailable",
+          "flags": []
+        },
+        {
+          "pci": "0000:c4:00.0",
+          "vendor": "1a03",
+          "device": "2000",
+          "driver": "ast",
+          "placement": "host",
+          "telemetry": "unsupported",
+          "flags": []
+        },
+        {
+          "pci": "0000:e1:00.0",
+          "vendor": "10de",
+          "device": "2bb5",
+          "name": "Example GPU 96G",
+          "driver": "nvidia",
+          "placement": "vgpu",
+          "source": "nvml",
+          "info": {
+            "index": 0,
+            "name": "Example GPU 96G",
+            "util_gpu_pct": 0,
+            "util_mem_pct": 0,
+            "mem_used_mib": 1,
+            "mem_total_mib": 97887,
+            "temp_c": 35,
+            "temp_slowdown_c": 95,
+            "power_w": 32.4,
+            "power_limit_w": 600,
+            "power_default_limit_w": 600,
+            "perf_state": "P8",
+            "throttle_mask": 1024,
+            "throttle_mask_read": true,
+            "pcie_gen": 1,
+            "pcie_width": 16,
+            "pcie_max_gen": 5,
+            "pcie_max_width": 16
+          },
+          "vgpus": [
+            {
+              "uuid": "aa618089-8b16-4d01-a136-25a0f3c73123",
+              "type": "nvidia-558",
+              "domain": "qa-n02-001"
+            },
+            {
+              "uuid": "bb618089-8b16-4d01-a136-25a0f3c73124",
+              "type": "nvidia-558"
+            }
+          ],
+          "flags": []
+        }
+      ],
+      "health_thresholds": {
+        "psi_cpu": 25,
+        "psi_mem": 5,
+        "psi_io": 10,
+        "load_per_cpu": 2,
+        "mem_avail_pct": 10,
+        "swap_used_pct": 10,
+        "steal_pct": 10,
+        "gpu_hot_margin_c": 10,
+        "gpu_power_max_pct": 95,
+        "gpu_busy_util_pct": 50,
+        "gpu_clock_low_pct": 80,
+        "gpu_throttle_mask": "0xec",
+        "gpu_throttle_informational": "0x113"
+      }
+    },
+    {
+      "hostname": "node03",
+      "taken_at": "2026-12-01T10:00:00Z",
+      "access": {
+        "root": false,
+        "sudo": "ok"
+      },
+      "vms": [
+        {
+          "name": "db01",
+          "state": "running",
+          "vcpu": 4,
+          "mem_mib": 8192,
+          "cur_mib": 4096,
+          "ips": [
+            "192.0.2.50",
+            "192.0.2.5"
+          ],
+          "agent": {
+            "present": true,
+            "exec": true,
+            "file_io": false
+          },
+          "deployed": true,
+          "nested_via": "guest-agent",
+          "nested_tier": "guest-binary",
+          "nested": {
+            "hostname": "db01-os",
+            "taken_at": "",
+            "access": {
+              "root": true,
+              "sudo": "ok"
+            },
+            "containers": [
+              {
+                "runtime": "containerd",
+                "scope": "k8s",
+                "id": "abc",
+                "name": "qdrant",
+                "image": "qdrant/qdrant:v1.12",
+                "state": "running",
+                "status": "Up 3 hours",
+                "namespace": "vec",
+                "pod": "qdrant-0",
+                "os": {
+                  "id": "alpine",
+                  "version_id": "3.20",
+                  "pkg": "apk"
+                },
+                "packages": [
+                  {
+                    "name": "openssl",
+                    "version": "3.3.2-r0",
+                    "manager": "apk",
+                    "status": "installed"
+                  }
+                ],
+                "restarts": 2,
+                "restart_policy": "always",
+                "networks": [
+                  {
+                    "ip": "192.0.2.40"
+                  }
+                ]
+              }
+            ],
+            "ports": [
+              {
+                "proto": "tcp",
+                "addr": "0.0.0.0",
+                "port": 6443,
+                "uid": 0,
+                "user": "k3s",
+                "pid": 812,
+                "comm": "k3s-server",
+                "unit": "k3s.service"
+              }
+            ],
+            "sources": [
+              {
+                "area": "units",
+                "status": "ok"
+              },
+              {
+                "area": "containers/k8s",
+                "status": "ok"
+              }
+            ],
+            "units": [
+              {
+                "unit": "k3s.service",
+                "scope": "system",
+                "state": "running",
+                "desc": "Lightweight Kubernetes",
+                "enabled": "enabled"
+              }
+            ],
+            "k8s_services": [
+              {
+                "namespace": "vec",
+                "name": "qdrant",
+                "type": "NodePort",
+                "cluster_ip": "203.0.113.9",
+                "external_ips": [
+                  "192.0.2.10"
+                ],
+                "ports": [
+                  {
+                    "protocol": "TCP",
+                    "port": 6333,
+                    "node_port": 30633
+                  },
+                  {
+                    "protocol": "TCP",
+                    "port": 6334
+                  }
+                ]
+              }
+            ],
+            "os": {
+              "id": "alpine",
+              "version_id": "3.20.3",
+              "kernel": "6.6.58-0-virt",
+              "init": "openrc",
+              "pkg": "apk"
+            }
+          }
+        },
+        {
+          "name": "lab-dark",
+          "state": "running",
+          "agent": {
+            "present": false,
+            "detail": "agent not connected",
+            "exec": false,
+            "file_io": false
+          }
+        },
+        {
+          "name": "lab-old",
+          "state": "shut off",
+          "vcpu": 2,
+          "mem_mib": 2048,
+          "cur_mib": 2048
+        }
+      ],
+      "containers": [
+        {
+          "runtime": "podman",
+          "scope": "system",
+          "id": "0000aaaa1111",
+          "name": "redis",
+          "image": "docker.io/library/redis:7",
+          "state": "running",
+          "status": "Up 2 days",
+          "ports": [
+            "0.0.0.0:6379->6379/tcp"
+          ],
+          "os": {
+            "id": "debian",
+            "version_id": "12",
+            "pkg": "dpkg"
+          },
+          "packages": [
+            {
+              "name": "openssl",
+              "version": "3.0.15-1~deb12u1",
+              "manager": "dpkg",
+              "status": "installed"
+            }
+          ],
+          "restarts": 0,
+          "restart_policy": "always",
+          "started_at": "2026-12-01T09:00:00Z",
+          "networks": [
+            {
+              "name": "podman",
+              "ip": "198.51.100.30"
+            }
+          ]
+        },
+        {
+          "runtime": "podman",
+          "scope": "system",
+          "id": "",
+          "name": "0123456789ab-infra",
+          "image": "localhost/podman-pause:5.0",
+          "state": "running",
+          "status": "Up 2 days",
+          "restarts": 0,
+          "restart_policy": "no",
+          "started_at": "2026-12-01T09:00:00Z",
+          "networks": [
+            {
+              "name": "podman",
+              "ip": "198.51.100.31"
+            }
+          ]
+        },
+        {
+          "runtime": "podman",
+          "scope": "user",
+          "id": "",
+          "name": "notes",
+          "image": "docker.io/library/nginx:1.27",
+          "state": "exited",
+          "status": "Exited (0) 5 minutes ago",
+          "restarts": 3,
+          "restart_policy": "on-failure",
+          "exit_code": 1,
+          "started_at": "2026-12-01T09:00:00Z",
+          "finished_at": "2026-12-01T09:00:05Z",
+          "networks": [
+            {
+              "name": "pasta"
+            }
+          ]
+        },
+        {
+          "runtime": "podman",
+          "scope": "user",
+          "owner": "alice",
+          "id": "",
+          "name": "web app",
+          "image": "ghcr.io/x/web:1",
+          "state": "running",
+          "status": "Up 1 hour",
+          "os": {
+            "id": "unknown"
+          },
+          "packages": [
+            {
+              "name": "openssl",
+              "manager": "rpm",
+              "status": "unsupported"
+            }
+          ],
+          "restarts": 5,
+          "restart_policy": "always",
+          "started_at": "2026-12-01T09:00:00Z",
+          "networks": [
+            {
+              "name": "backnet",
+              "ip": "198.51.100.32"
+            },
+            {
+              "name": "frontnet",
+              "ip": "192.0.2.14",
+              "ipv6": "2001:db8::14"
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "proto": "tcp",
+          "addr": "0.0.0.0",
+          "port": 6379,
+          "uid": 997,
+          "user": "redis",
+          "pid": 4242,
+          "comm": "conmon",
+          "unit": "redis.service"
+        },
+        {
+          "proto": "tcp6",
+          "addr": "::",
+          "port": 22,
+          "uid": 0,
+          "user": "root",
+          "pid": 1,
+          "comm": "sshd",
+          "unit": "ssh.service"
+        },
+        {
+          "proto": "tcp",
+          "addr": "127.0.0.1",
+          "port": 5900,
+          "uid": 0,
+          "user": "root",
+          "pid": 99,
+          "comm": "qemu-system-x86",
+          "unit": "machine-qemu\\x2d1\\x2dlab.scope",
+          "vm": "db01"
+        }
+      ],
+      "sources": [
+        {
+          "area": "containers/podman-system",
+          "source": "sudo-cli",
+          "status": "ok"
+        },
+        {
+          "area": "containers/docker-system",
+          "status": "denied",
+          "note": "docker.sock: permission denied"
+        },
+        {
+          "area": "units",
+          "status": "ok"
+        },
+        {
+          "area": "containers/k8s",
+          "source": "kubectl",
+          "status": "ok"
+        },
+        {
+          "area": "gpus",
+          "source": "sysfs",
+          "status": "absent",
+          "note": "no display-class PCI device"
+        }
+      ],
+      "units": [
+        {
+          "unit": "redis.service",
+          "scope": "system",
+          "state": "running",
+          "desc": "Redis = cache",
+          "enabled": "enabled"
+        },
+        {
+          "unit": "sync.service",
+          "scope": "user",
+          "owner": "alice",
+          "state": "failed",
+          "desc": "Nightly sync"
+        },
+        {
+          "unit": "metrics-agent.service",
+          "scope": "system",
+          "state": "inactive",
+          "desc": "Metrics agent",
+          "enabled": "disabled",
+          "named": true,
+          "sub": "dead"
+        },
+        {
+          "unit": "ghost.service",
+          "scope": "system",
+          "state": "absent",
+          "named": true
+        }
+      ],
+      "visibility": {
+        "complete": false,
+        "blind_spots": [
+          "containers/docker-system: not readable — docker.sock: permission denied",
+          "vm lab-dark: contents not censused — agent not connected"
+        ]
+      },
+      "via": "staged-binary",
+      "os": {
+        "id": "ubuntu",
+        "version_id": "24.04",
+        "pretty": "Ubuntu 24.04.1 LTS",
+        "kernel": "6.8.0-88-generic",
+        "arch": "x86_64",
+        "init": "systemd",
+        "pkg": "dpkg"
+      },
+      "packages": [
+        {
+          "name": "openssl",
+          "version": "3.0.13-0ubuntu3",
+          "manager": "dpkg",
+          "status": "installed"
+        },
+        {
+          "name": "ghost",
+          "manager": "dpkg",
+          "status": "absent"
+        }
+      ],
+      "kernel": {
+        "errors": 3812,
+        "injected": 1,
+        "ring_wrapped": true,
+        "groups": [
+          {
+            "msg": "nvme nvme<n>: I/O <n> QID <n> timeout, aborting",
+            "count": 3800,
+            "prio": "err"
+          },
+          {
+            "msg": "NVRM: Xid (PCI:<pci>): <n>, GPU has fallen off the bus",
+            "count": 1,
+            "prio": "crit",
+            "userspace_injected": true
+          }
+        ]
+      },
+      "health": {
+        "uptime_s": 200000,
+        "load": [
+          40.2,
+          38,
+          30.5
+        ],
+        "cpus": 16,
+        "psi": {
+          "cpu": 31.5,
+          "mem": 0.2,
+          "io": 12
+        },
+        "mem_avail_kb": 4194304,
+        "mem_total_kb": 67108864,
+        "swap_used_kb": 3145728,
+        "swap_total_kb": 8388608,
+        "steal_pct": 0,
+        "flags": [
+          "psi-cpu",
+          "psi-io",
+          "load-high",
+          "mem-low",
+          "swap-used"
+        ]
+      },
+      "health_thresholds": {
+        "psi_cpu": 25,
+        "psi_mem": 5,
+        "psi_io": 10,
+        "load_per_cpu": 2,
+        "mem_avail_pct": 10,
+        "swap_used_pct": 10,
+        "steal_pct": 10,
+        "gpu_hot_margin_c": 10,
+        "gpu_power_max_pct": 95,
+        "gpu_busy_util_pct": 50,
+        "gpu_clock_low_pct": 80,
+        "gpu_throttle_mask": "0xec",
+        "gpu_throttle_informational": "0x113"
+      },
+      "vm_match": [
+        "lab-*"
+      ],
+      "vms_filtered": 7,
+      "guest_parallel": 32,
+      "guest_parallel_min": 8,
+      "throttled": 12.5
+    }
+  ],
+  "errors": [
+    {
+      "target": "x-gone",
+      "error_code": "session_not_found",
+      "error": "no session named x-gone",
+      "hint": "hauntty list"
+    }
+  ],
+  "summary": {
+    "targets": 3,
+    "censused": 2,
+    "failed": 1,
+    "machines": 13,
+    "blind_spots": 5,
+    "complete": false
+  }
+}

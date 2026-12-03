@@ -1,0 +1,46 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=6
+# [a1] ctr state!=running   level=guests read=58 unread=2   total=8 on 8
+ 8/58 ctr podman/system migrate image=registry.test/migrate:3 state=exited   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+[a1.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a2] ctr by state   level=guests read=58 unread=2   total=52 on 32
+[a2.1] 29/58 ctr state=running scope=*(3) facts=44   on: hv1/vm-{003,004,006,008,012,015,016,018,020,021,024,027,028,030} hv2/vm-{032,033,036,039,040,042,044,045,048,051,052,054,056,057,060}
+[a2.2]  8/58 ctr state=exited scope=podman/system name=migrate image=registry.test/migrate:3 facts=8   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+[a2.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a3] port tcp/* port!=tcp/53 by port   level=guests read=58 unread=2   total=154 on 58
+[a3.1] 58/58 port port=tcp/9200 process=statsd unit=statsd.service user=stats bind=any facts=58   on: hv1/vm-{001,002,003,004,005,006,007,008,010,011,012,013,014,015,016,017,018,019,020,021,022,023,024,025,026,027,028,029,030} hv2/vm-{031,032,033,034,035,036,037,038,039,040,041,042,043,044,045,046,047,048,049,050,051,052,053,054,056,057,058,059,060}
+[a3.2] 56/58 port port=tcp/22 process=sshd unit=ssh.service user=root bind=any facts=56   on: hv1/vm-{001,002,003,004,005,006,007,010,011,012,013,014,015,016,017,018,019,020,021,022,023,024,025,026,027,028,029,030} hv2/vm-{031,032,033,034,035,036,037,038,039,040,041,042,043,044,045,047,048,049,050,051,052,053,054,056,057,058,059,060}
+[a3.3] 15/58 port port=tcp/5672 process=rootlessport user=appsvc ctr=queue owner=appsvc bind=any facts=15   on: hv1/vm-{004,008,012,016,020,024,028} hv2/vm-{032,036,040,044,048,052,056,060}
+[a3.4]  6/58 port port=tcp/7070 process=beacon unit=telemetry.service user=nobody bind=any facts=6   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
+[a3.5]  1/58 port port=tcp/8003 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-003
+[a3.6]  1/58 port port=tcp/8006 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-006
+[a3.7]  1/58 port port=tcp/8012 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-012
+[a3.8]  1/58 port port=tcp/8015 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-015
+[a3.9]  1/58 port port=tcp/8018 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-018
+[a3.10]  1/58 port port=tcp/8021 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-021
+[a3.11]  1/58 port port=tcp/8024 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-024
+[a3.12]  1/58 port port=tcp/8027 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-027
+[a3.13]  1/58 port port=tcp/8030 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv1/vm-030
+[a3.14]  1/58 port port=tcp/8033 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-033
+[a3.15]  1/58 port port=tcp/8036 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-036
+[a3.16]  1/58 port port=tcp/8039 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-039
+[a3.17]  1/58 port port=tcp/8042 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-042
+[a3.18]  1/58 port port=tcp/8045 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-045
+[a3.19]  1/58 port port=tcp/8048 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-048
+[a3.20]  1/58 port port=tcp/8051 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-051
+[a3.21]  1/58 port port=tcp/8054 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-054
+[a3.22]  1/58 port port=tcp/8057 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-057
+[a3.23]  1/58 port port=tcp/8060 process=conmon unit=front.service user=root ctr=front bind=any facts=1   on: hv2/vm-060
+[a3.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a4] count ctr>=2   level=guests read=58 unread=2   total=5 on 5
+ 5/58 count ctr=4   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a4.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a5] ctr by image   level=guests read=58 unread=2   total=52 on 32
+[a5.1] 19/58 ctr image=registry.test/front:2.1 scope=podman/system name=front state=running facts=19   on: hv1/vm-{003,006,012,015,018,021,024,027,030} hv2/vm-{033,036,039,042,045,048,051,054,057,060}
+[a5.2] 15/58 ctr image=registry.test/queue:7 scope=podman/user:appsvc name=queue state=running ports=0.0.0.0:5672->5672/tcp facts=15   on: hv1/vm-{004,008,012,016,020,024,028} hv2/vm-{032,036,040,044,048,052,056,060}
+[a5.3]  8/58 ctr image=registry.test/migrate:3 scope=podman/system name=migrate state=exited facts=8   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+[a5.4]  5/58 ctr image=registry.test/cache:5 scope=docker/system name=cache state=running facts=5   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a5.5]  5/58 ctr image=registry.test/worker:1.0.3 scope=docker/system name=worker state=running facts=5   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a5.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a6] port tcp/7070   level=guests read=58 unread=2   total=6 on 6
+ 6/58 port tcp/7070 beacon unit=telemetry.service user=nobody bind=any   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
+[a6.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)

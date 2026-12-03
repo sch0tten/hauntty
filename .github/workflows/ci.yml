@@ -7,41 +7,330 @@ on:
   pull_request:
     branches: [main]
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to a commit; the comment names the release it is.
+# One Go version for everything: the one go.mod states. Releases are built by
+# release.yml from the same file, so CI tests the toolchain that ships.
+# No job restores a cache: each builds from the checkout and the module proxy,
+# so nothing an earlier run left behind can reach a later one.
+#
+# A step that checks the tree runs a Makefile target, so the same command
+# runs on a contributor's machine. `make check` is the quick ones; the
+# Makefile names the rest (fuzz, cover, check-reproducible, vulncheck).
 
 jobs:
+  # The code is formatted, its module files are tidy, it passes vet for both
+  # platforms and its tests pass under the race detector on both, against a
+  # real bash on a PTY.
   test:
-    name: vet + race tests
-    runs-on: ubuntu-latest # daemon tests need a Linux PTY + /proc + bash
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the code
     strategy:
+      fail-fast: false
       matrix:
-        go: ['1.22.x', '1.23.x']
+        # Linux is where daemons run (PTY, /proc, bash). macOS is a supported
+        # client and remote, with its own procmon, health and port census.
+        os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: ${{ matrix.go }}
-          cache: true
-      - run: go vet ./...
-      - run: go build ./...
-      - run: go test -race -count=1 ./...
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gofmt
+        run: make check-fmt
+      - name: go.mod is tidy
+        run: make check-tidy
+      - name: third-party licences are current
+        run: make check-licenses
+      - name: vet (this OS, and the other one)
+        run: make vet
+      - name: race tests
+        run: make test
 
-  cross-build:
-    name: cross-compile
+  # The linters .golangci.yml selects find nothing, in the files of either
+  # platform (each has its own procmon, health and port census).
+  lint:
+    name: lint (${{ matrix.goos }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the code
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [linux, darwin]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version: '1.22.x'
-          cache: true
-      - name: build linux/amd64 + linux/arm64
-        run: make build-all
-      - uses: actions/upload-artifact@v4
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          name: hauntty-binaries
+          go-version-file: go.mod
+          cache: false
+      # The linter's version is stated in one place, the script that also
+      # runs it outside CI (`make lint`).
+      - name: which golangci-lint
+        id: linter
+        run: echo "version=$(tools/ci/lint.sh --version)" >> "$GITHUB_OUTPUT"
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        env:
+          GOOS: ${{ matrix.goos }}
+        with:
+          version: ${{ steps.linter.outputs.version }}
+          skip-cache: true
+      # staticcheck is one of golangci-lint's linters. It runs by itself here
+      # only if the configuration has switched it off there, so that it runs
+      # exactly once whatever .golangci.yml says.
+      - name: staticcheck, unless golangci-lint ran it
+        env:
+          TARGET_GOOS: ${{ matrix.goos }}
+        run: tools/ci/lint.sh --staticcheck "$TARGET_GOOS"
+
+  # How much of the code the race tests execute, per package, and that the
+  # total has not fallen below the floor in .github/coverage-floor.txt.
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: race tests with a coverage profile
+        run: make cover-profile
+      - name: per-package table, and the floor
+        run: |
+          set -o pipefail
+          {
+            echo "### Statement coverage (race tests, linux/amd64)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/coverage.py coverage.out --floor-file .github/coverage-floor.txt \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-profile
+          path: coverage.out
+          if-no-files-found: warn
+          retention-days: 30
+
+  # The coverage history: the profile goes to Codecov. A separate job, so
+  # that the token is never in a job that runs the code of a pull request. It
+  # runs in a public repository only, and does nothing where there is no token
+  # (pull requests from forks never have one). Codecov is told not to comment
+  # and not to set a status (.github/codecov.yml): the gate is the floor above.
+  coverage-upload:
+    name: coverage (upload)
+    needs: coverage
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the code, which Codecov maps the profile onto
+    steps:
+      - name: is there a Codecov token
+        id: token
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        run: |
+          if [ -n "$CODECOV_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No CODECOV_TOKEN here: the profile stays an artifact of this run and is not uploaded."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.token.outputs.present == 'true'
+        with:
+          name: coverage-profile
+      - name: upload to Codecov
+        if: steps.token.outputs.present == 'true'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage.out
+          disable_search: true
+          fail_ci_if_error: false # an outage at the coverage service is not a failing change
+
+  # The parsers of what the other side sends hold their properties: frames
+  # and read arguments from a peer on the socket, what a remote host prints
+  # during connect and probe, a guest's probe reply, `ss` output. Every
+  # target declared in the tree gets a short run on each change; nightly.yml
+  # runs each for minutes.
+  fuzz:
+    name: fuzz (short)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # nightly.yml runs one job per target and so has to name them: a
+      # target added to the tree and not to that list would never get its
+      # long run.
+      - name: nightly.yml names every target
+        run: make check-fuzz-targets
+      # The script finds the targets by declaration, so none is named here.
+      - name: every target, 15 s each
+        run: make fuzz FUZZTIME=15s
+
+  # No known vulnerability is reachable from the code, in the modules or in
+  # the standard library of the Go version go.mod states. govulncheck runs at
+  # the version the Makefile pins (golang/govulncheck-action installs
+  # @latest, so it is not used).
+  vulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: govulncheck
+        run: make vulncheck
+
+  # The three release targets build, the same commit builds the same bytes
+  # twice, and no path of the build machine is inside them. It runs on a
+  # Linux x86-64 runner and on a macOS arm64 one, and `same-bytes` below
+  # compares what the two produced.
+  build:
+    name: cross-build, reproducible (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the code
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the version stamp is `git describe`
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # linux/amd64, linux/arm64 and darwin/arm64, twice, the second time
+      # with an empty build cache; then the binaries are searched for the
+      # runner's paths, and each is checked for the stamp of this build.
+      - name: build twice, compare; no builder paths in the binaries
+        run: make check-reproducible
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hauntty-binaries-${{ matrix.os }}
           path: |
             hauntty-linux-amd64
             hauntty-linux-arm64
+            hauntty-darwin-arm64
+            first.sha256
           if-no-files-found: error
+
+  # Two machines that share nothing but the commit and the Go version built
+  # the release binaries above: another operating system, another processor
+  # architecture, another home directory. The digests have to be the same.
+  same-bytes:
+    name: same bytes from two machines
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hauntty-binaries-*
+      - name: compare the digests of the two builds
+        run: |
+          cat hauntty-binaries-ubuntu-latest/first.sha256
+          if ! diff hauntty-binaries-ubuntu-latest/first.sha256 hauntty-binaries-macos-latest/first.sha256; then
+            echo "::error::the Linux and the macOS runner built different bytes from the same commit"
+            exit 1
+          fi
+          echo "the Linux x86-64 runner and the macOS arm64 runner built the same three binaries"
+
+  # The workflows themselves: actionlint checks their syntax, expressions and
+  # embedded shell; zizmor audits them for the ways a workflow gets taken over
+  # (unpinned actions, script injection, tokens that are wider than needed).
+  workflow-lint:
+    name: workflows (actionlint, zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Built from source at a tag; the module's checksum is verified against
+      # the Go checksum database. It uses the runner's shellcheck for `run:`.
+      - name: actionlint
+        run: make check-workflows ACTIONLINT_FLAGS=-color
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          persona: pedantic
+          # Findings fail the job and annotate the file. Uploading them to
+          # code scanning instead would need security-events: write, a
+          # permission this job does without.
+          advanced-security: false
+          annotations: true
+
+  # Every relative link in the Markdown files points at a file that exists,
+  # and every anchor at a heading that exists. Every code identifier the
+  # reference documents name exists in the code.
+  docs:
+    name: docs (links, identifiers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: relative links and identifiers
+        run: make check-docs

@@ -1,0 +1,50 @@
+{
+ "Id": "92e56ae33b70",
+ "Created": "2026-12-02T22:43:46.28591095Z",
+ "Path": "sh",
+ "Args": [
+  "-c",
+  "sleep 1; exit 3"
+ ],
+ "State": {
+  "Status": "restarting",
+  "Running": true,
+  "Paused": false,
+  "Restarting": true,
+  "OOMKilled": false,
+  "Dead": false,
+  "Pid": 0,
+  "ExitCode": 3,
+  "Error": "",
+  "StartedAt": "2026-12-02T22:44:20.49181805Z",
+  "FinishedAt": "2026-12-02T22:44:21.549444463Z"
+ },
+ "Image": "sha256:000000000000",
+ "Name": "/crashy",
+ "RestartCount": 9,
+ "HostConfig": {
+  "NetworkMode": "bridge",
+  "RestartPolicy": {
+   "Name": "always",
+   "MaximumRetryCount": 0
+  },
+  "AutoRemove": false
+ },
+ "Config": {
+  "Image": "docker.io/library/alpine:3.20",
+  "Env": [
+   "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  ]
+ },
+ "NetworkSettings": {
+  "Networks": {
+   "bridge": {
+    "IPAddress": "",
+    "IPPrefixLen": 0,
+    "IPv6Gateway": "",
+    "GlobalIPv6Address": "",
+    "GlobalIPv6PrefixLen": 0
+   }
+  }
+ }
+}

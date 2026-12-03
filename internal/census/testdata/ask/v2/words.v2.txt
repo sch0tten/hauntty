@@ -1,0 +1,10 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=22 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=3
+[u1] unread 1, not checked (say so) — agent=absent: hv1/gale-moss
+# [a1] port tcp/22   18 of 19 read [u1]
+18 tcp/22 sshd user=root bind=any   on: hv1/{dusk,ember,gale-reed} hv1/amber-{heron,lake,otter} hv1/cedar-{flint,vale} hv2/{quartz,reef-lark,thorn,umber-kite,vale-rook,wisp} hv2/opal-{crane,wren} hv2/slate-{fern,pine}
+# [a2] ctr by image   9 of 19 read [u1]
+[a2.1] 1 image=registry.test/cache:5,registry.test/front:2.1,registry.test/queue:7,registry.test/worker:1.0.3   on: hv2/opal-crane
+[a2.2] 4 image=registry.test/front:2.1   on: hv1/{amber-lake,dusk} hv2/{slate-fern,umber-kite}
+[a2.3] 4 image=registry.test/queue:7   on: hv1/{cedar-flint,frost-tern} hv2/{slate-pine,wisp}
+# [a3] not port tcp/22   1 of 19 read [u1]
+1 not port tcp/22   on: hv1/frost-tern

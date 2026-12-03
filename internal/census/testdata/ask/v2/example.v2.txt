@@ -1,0 +1,8 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=2
+[u1] unread 4, not checked (say so) — agent=absent: hv1/vm-009 hv2/vm-055; agent=no-exec: hv1/vm-014 hv2/vm-041
+# [a1] ctr state!=running   18 of 56 read [u1]
+[a1.1] 1 worker-2 image=registry.test/worker:1.0.3 state=exited   on: hv2/vm-060
+[a1.2] 17 migrate image=registry.test/migrate:3 state=exited   on: hv1/vm-{003,012,016,018,020,024,028,030} hv2/vm-{032,036,040,042,044,048,052,054,057}
+# [a2] ctr by state   29 of 56 read [u1]
+[a2.1] 11 state=running   on: hv1/vm-{004,006,008,015,021,027} hv2/vm-{033,039,045,051,056}
+[a2.2] 18 state=exited,running   on: hv1/vm-{003,012,016,018,020,024,028,030} hv2/vm-{032,036,040,042,044,048,052,054,057,060}

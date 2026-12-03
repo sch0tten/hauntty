@@ -1,0 +1,18 @@
+# hauntty census ask v1 taken=2026-12-01T18:00:00Z machines=82 complete=false saved=- asks=6
+# [a1] port tcp/4444   level=guests read=78 unread=2   total=6 on 6
+ 6/78 port tcp/4444 nc unit=metrics-agent.service user=root bind=any   on: n02/qa-n02-{006,019,032} n03/qa-n03-{006,019,032}
+[a1.u] unread: 2   n02/qa-n02-010 n03/qa-n03-010   (not checked: say so)
+# [a2] pkg openssl version<3.0.13-0ubuntu3.11   level=guests read=78 unread=2   total=6 on 6
+ 6/78 pkg openssl version=3.0.13-0ubuntu3.4 mgr=dpkg   on: n02/qa-n02-{004,021,038} n03/qa-n03-{004,021,038}
+[a2.u] unread: 2   n02/qa-n02-010 n03/qa-n03-010   (not checked: say so)
+# [a3] ctr by image   level=guests read=78 unread=2   total=78 on 78
+78/78 ctr image=docker.io/library/nginx:alpine scope=podman/system name=web1 state=running facts=78   on: n02/qa-n02-{001,002,003,004,005,006,007,008,009,011,012,013,014,015,016,017,018,019,020,021,022,023,024,025,026,027,028,029,030,031,032,033,034,035,036,037,038,039,040} n03/qa-n03-{001,002,003,004,005,006,007,008,009,011,012,013,014,015,016,017,018,019,020,021,022,023,024,025,026,027,028,029,030,031,032,033,034,035,036,037,038,039,040}
+[a3.u] unread: 2   n02/qa-n02-010 n03/qa-n03-010   (not checked: say so)
+# [a4] vm state!=running   level=guests domains=82   total=2 on 2
+ 2/82 vm state="shut off"   on: n02/qa-n02-template n03/qa-n03-template
+# [a5] unit state=failed   level=guests read=78 unread=2   total=4 on 4
+ 4/78 unit system data.mount state=failed enabled=generated desc=/data   on: n02/qa-n02-{008,037} n03/qa-n03-{008,037}
+[a5.u] unread: 2   n02/qa-n02-010 n03/qa-n03-010   (not checked: say so)
+# [a6] blind   level=guests read=78 unread=2   total=2 on 2
+ 2/80 blind contents not censused — agent not answering   on: n02/qa-n02-010 n03/qa-n03-010
+[a6.u] unread: 2   n02/qa-n02-010 n03/qa-n03-010   (not checked: say so)

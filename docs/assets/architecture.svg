@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 792" width="680" height="792" role="img" aria-labelledby="t d">
+<title id="t">How hauntty works: one binary, a client on the operator's machine and a daemon on each remote host</title>
+<desc id="d">On the operator's machine, the hauntty client (exec, read, wait, inventory, guest and the other verbs) dials a local Unix socket, /tmp/hauntty-&lt;sid&gt;.sock. One SSH connection per host forwards that socket to the daemon's own socket on the remote host, ~/.hauntty/&lt;sid&gt;/hauntty.sock (mode 0600), and carries line-delimited JSON; the connection's remote command, hauntty lease &lt;sid&gt;, holds the lease with a heartbeat every 20 seconds. On the remote host, the hauntty daemon has a controller with one monitor per running command; up to 16 sessions, each a PTY with bash and its own directory, environment and records; a /proc monitor that samples the terminal's foreground process group once a second; a lease table and orphan reaper that reaps the sessions and exits after five minutes with no lease, no request and nothing running; census collectors for containers, virtual machines, units and ports; and, on a hypervisor, a libvirt connection. Sessions write records to ~/.hauntty/&lt;sid&gt;/cmd.N/ (cmdline, stdout, stderr, cwd, rc); the existence of rc means the command is done. The libvirt connection drives the qemu-guest-agent in each guest over virtio-serial: bounded requests and responses, no session, as root, with no sshd and no credentials in the guest.</desc>
+<!--
+  Written by hand; true to docs/architecture.md. If that document changes,
+  change this with it. One accent colour, and it means one thing: a hauntty
+  process (the client, the daemon) or the connection between them.
+  Layout: a 680-unit column. Left, the daemon and its parts; right, what each
+  part touches on the host.
+-->
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-size: 11.5px; }
+.surface { fill: #ffffff; stroke: #d1d9e0; }
+.zone { fill: #f6f8fa; stroke: #d1d9e0; }
+.zone-label { fill: #59636e; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
+.box { fill: #ffffff; stroke: #c4ccd4; }
+.own { fill: #ffffff; stroke: #6a4ce2; stroke-width: 1.5; }
+.own-title { fill: #5a3fd0; font-size: 14px; font-weight: 600; }
+.title { fill: #1f2328; font-size: 13px; font-weight: 600; }
+.body { fill: #424a53; font-size: 12px; }
+.note { fill: #59636e; font-size: 11.5px; }
+.ssh { stroke: #6a4ce2; stroke-width: 5; stroke-linecap: round; fill: none; }
+.end { fill: #ffffff; stroke: #6a4ce2; stroke-width: 2; }
+.flow { stroke: #59636e; stroke-width: 1.25; fill: none; }
+.head { fill: #59636e; }
+@media (prefers-color-scheme: dark) {
+  .surface { fill: #0d1117; stroke: #3d444d; }
+  .zone { fill: #151b23; stroke: #3d444d; }
+  .zone-label { fill: #9198a1; }
+  .box { fill: #0d1117; stroke: #4a525c; }
+  .own { fill: #0d1117; stroke: #9887ef; }
+  .own-title { fill: #b3a5f5; }
+  .title { fill: #f0f6fc; }
+  .body { fill: #c3cad3; }
+  .note { fill: #9198a1; }
+  .ssh { stroke: #9887ef; }
+  .end { fill: #0d1117; stroke: #9887ef; }
+  .flow { stroke: #9198a1; }
+  .head { fill: #9198a1; }
+}
+</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path class="head" d="M0 0.5 L8 4 L0 7.5 Z"/>
+  </marker>
+</defs>
+
+<rect class="surface" x="0.5" y="0.5" width="679" height="791" rx="8"/>
+
+<!-- Operator's machine -->
+<rect class="zone" x="20.5" y="20.5" width="639" height="102" rx="6"/>
+<text class="zone-label" x="36" y="42">OPERATOR'S MACHINE</text>
+<rect class="own" x="36.5" y="54.5" width="320" height="54" rx="5"/>
+<text class="own-title" x="50" y="77">hauntty client</text>
+<text class="body" x="50" y="96">exec · read · wait · inventory · guest · …</text>
+<text class="body" x="436" y="73">Run by an agent or an operator.</text>
+<text class="body" x="436" y="90">It dials only a socket that its own</text>
+<text class="body" x="436" y="107">account owns.</text>
+
+<!-- Remote host -->
+<rect class="zone" x="20.5" y="240.5" width="639" height="531" rx="6"/>
+<text class="zone-label" x="36" y="262">REMOTE HOST</text>
+
+<!-- The daemon and its parts -->
+<rect class="own" x="36.5" y="286.5" width="320" height="469" rx="5"/>
+<text class="own-title" x="50" y="312">hauntty daemon</text>
+
+<rect class="box" x="48.5" y="324.5" width="296" height="46" rx="4"/>
+<text class="title" x="60" y="343">controller</text>
+<text class="body" x="60" y="360">one monitor per running command</text>
+
+<rect class="box" x="48.5" y="378.5" width="144" height="46" rx="4"/>
+<text class="title" x="60" y="397">primary session</text>
+<text class="body" x="60" y="414">PTY + bash</text>
+<rect class="box" x="200.5" y="378.5" width="144" height="46" rx="4"/>
+<text class="title" x="212" y="397">spawned session</text>
+<text class="body" x="212" y="414">PTY + bash</text>
+<text class="note" x="60" y="441">up to 16 sessions, each with its own directory,</text>
+<text class="note" x="60" y="456">environment and records; one command at a time</text>
+
+<rect class="box" x="48.5" y="470.5" width="296" height="62" rx="4"/>
+<text class="title" x="60" y="489">/proc monitor</text>
+<text class="body" x="60" y="506">the terminal's foreground process group:</text>
+<text class="body" x="60" y="523">state, CPU and I/O, once a second</text>
+
+<rect class="box" x="48.5" y="540.5" width="296" height="62" rx="4"/>
+<text class="title" x="60" y="559">lease table and orphan reaper</text>
+<text class="body" x="60" y="576">5 minutes with no lease, no request and</text>
+<text class="body" x="60" y="593">nothing running: reap the sessions, exit</text>
+
+<rect class="box" x="48.5" y="610.5" width="296" height="62" rx="4"/>
+<text class="title" x="60" y="629">census collectors</text>
+<text class="body" x="60" y="646">containers · virtual machines · units · ports;</text>
+<text class="body" x="60" y="663">every probe records its source and status</text>
+
+<rect class="box" x="48.5" y="680.5" width="296" height="62" rx="4"/>
+<text class="title" x="60" y="699">libvirt connection</text>
+<text class="body" x="60" y="716">on a hypervisor; pure-Go wire protocol,</text>
+<text class="body" x="60" y="733">a deadline of hauntty's own on every call</text>
+
+<!-- What each part touches on the host -->
+<rect class="box" x="424.5" y="354.5" width="220" height="94" rx="4"/>
+<text class="title" x="436" y="373">records on disk</text>
+<text class="mono body" x="436" y="391">~/.hauntty/&lt;sid&gt;/cmd.N/</text>
+<text class="mono body" x="436" y="407">cmdline stdout stderr cwd</text>
+<text class="mono body" x="436" y="423">rc</text>
+<text class="note" x="458" y="423">exists = command done</text>
+<text class="note" x="436" y="439">output is read back by line</text>
+
+<rect class="box" x="424.5" y="478.5" width="220" height="46" rx="4"/>
+<text class="title" x="436" y="497">the kernel's /proc</text>
+<text class="body" x="436" y="514">never the terminal's text</text>
+
+<rect class="box" x="424.5" y="610.5" width="220" height="62" rx="4"/>
+<text class="title" x="436" y="629">what the host runs</text>
+<text class="body" x="436" y="646">docker, podman, Kubernetes,</text>
+<text class="body" x="436" y="663">libvirt, systemd, socket table</text>
+
+<rect class="box" x="429.5" y="685.5" width="220" height="62" rx="4"/>
+<rect class="box" x="424.5" y="680.5" width="220" height="62" rx="4"/>
+<text class="title" x="436" y="699">libvirt guests</text>
+<text class="body" x="436" y="716">qemu-guest-agent, virtio-serial;</text>
+<text class="body" x="436" y="733">no sshd, no guest credentials</text>
+
+<!-- Flows -->
+<path class="flow" d="M345 401.5 H422" marker-end="url(#arrow)"/>
+<text class="note" x="390" y="395" text-anchor="middle">writes</text>
+<path class="flow" d="M345 501.5 H422" marker-end="url(#arrow)"/>
+<text class="note" x="390" y="495" text-anchor="middle">reads</text>
+<path class="flow" d="M345 641.5 H422" marker-end="url(#arrow)"/>
+<text class="note" x="390" y="635" text-anchor="middle">probes</text>
+<path class="flow" d="M345 711.5 H422" marker-end="url(#arrow)"/>
+<text class="note" x="390" y="705" text-anchor="middle">requests</text>
+<text class="note" x="390" y="727" text-anchor="middle">as root</text>
+
+<!-- The SSH connection, drawn last so that it lies over both machines -->
+<path class="ssh" d="M216 109 V286"/>
+<circle class="end" cx="216" cy="109" r="5"/>
+<circle class="end" cx="216" cy="286" r="5"/>
+<text class="mono body" x="202" y="145" text-anchor="end">/tmp/hauntty-&lt;sid&gt;.sock</text>
+<text class="note" x="202" y="161" text-anchor="end">the local end</text>
+<text class="title" x="234" y="145">One SSH connection per host</text>
+<text class="body" x="234" y="164">forwards the daemon's Unix socket:</text>
+<text class="body" x="234" y="181">line-delimited JSON, one object per line</text>
+<text class="body" x="234" y="203">its remote command, <tspan class="mono">hauntty lease &lt;sid&gt;</tspan>,</text>
+<text class="body" x="234" y="220">holds the lease: a heartbeat every 20 s</text>
+<text class="mono body" x="234" y="254">~/.hauntty/&lt;sid&gt;/hauntty.sock</text>
+<text class="note" x="234" y="270">the remote end: the daemon's own socket, mode 0600</text>
+</svg>

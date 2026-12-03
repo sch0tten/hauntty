@@ -1,0 +1,13 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=3
+# [a1] port tcp/7070   level=guests read=58 unread=2   total=6 on 6
+ 6/58 port tcp/7070 beacon unit=telemetry.service user=nobody bind=any   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
+[a1.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# [a2] ctr by owner
+error: "owner" is not a key of a ctr line: it is a key of port and pkg lines; on a ctr line it is part of scope (<runtime>/<scope>[:<owner>]) — not answered
+  valid: scope name image state ports ns pod infra os pkg restarts restart exit ip net bind
+  run instead: --ask 'ctr by scope'
+  every kind and its keys: hauntty ask --keys
+# [a3] unit state=failed   level=guests read=58 unread=2   total=3 on 3
+ 3/58 unit system scratch.mount state=failed enabled=generated desc=/scratch   on: hv1/vm-{007,024} hv2/vm-041
+[a3.u] unread: 2   hv1/vm-009 hv2/vm-055   (not checked: say so)
+# answered 2 of 3 questions; not answered: [a2] (exit status 2)

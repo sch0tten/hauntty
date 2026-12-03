@@ -1,0 +1,13 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=22 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=3
+# [a1] port tcp/22   level=guests read=19 unread=1   total=18 on 18
+18/19 port tcp/22 sshd unit=ssh.service user=root bind=any   on: hv1/{amber-heron,amber-lake,amber-otter,cedar-flint,cedar-vale,dusk,ember,gale-reed} hv2/{opal-crane,opal-wren,quartz,reef-lark,slate-fern,slate-pine,thorn,umber-kite,vale-rook,wisp}
+[a1.u] unread: 1   hv1/gale-moss   (not checked: say so)
+# [a2] ctr by image   level=guests read=19 unread=1   total=12 on 9
+[a2.1]  5/19 ctr image=registry.test/front:2.1 scope=podman/system name=front state=running facts=5   on: hv1/{amber-lake,dusk} hv2/{opal-crane,slate-fern,umber-kite}
+[a2.2]  5/19 ctr image=registry.test/queue:7 scope=podman/user:appsvc name=queue state=running ports=0.0.0.0:5672->5672/tcp facts=5   on: hv1/{cedar-flint,frost-tern} hv2/{opal-crane,slate-pine,wisp}
+[a2.3]  1/19 ctr image=registry.test/cache:5 scope=docker/system name=cache state=running facts=1   on: hv2/opal-crane
+[a2.4]  1/19 ctr image=registry.test/worker:1.0.3 scope=docker/system name=worker state=running facts=1   on: hv2/opal-crane
+[a2.u] unread: 1   hv1/gale-moss   (not checked: say so)
+# [a3] not port tcp/22   level=guests read=19 unread=1   total=1 on 1
+ 1/19 not port tcp/22   on: hv1/frost-tern
+[a3.u] unread: 1   hv1/gale-moss   (not checked: say so)

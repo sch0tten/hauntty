@@ -1,0 +1,37 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=82 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=2
+# [a1] ctr name=app by image   level=guests read=77 unread=3   total=77 on 77
+[a1.1]  2/77 ctr image=registry.test/app:1.0 scope=podman/system name=app state=running facts=2   on: hv1/{amberottera,cedarottera}
+[a1.2]  2/77 ctr image=registry.test/app:1.1 scope=podman/system name=app state=running facts=2   on: hv1/{duskottera,emberottera}
+[a1.3]  2/77 ctr image=registry.test/app:1.10 scope=podman/system name=app state=running facts=2   on: hv1/{emberlakea,frostlakea}
+[a1.4]  2/77 ctr image=registry.test/app:1.11 scope=podman/system name=app state=running facts=2   on: hv1/{galelakea,opallakea}
+[a1.5]  2/77 ctr image=registry.test/app:1.12 scope=podman/system name=app state=running facts=2   on: hv1/{reeflakea,slatelakea}
+[a1.6]  2/77 ctr image=registry.test/app:1.13 scope=podman/system name=app state=running facts=2   on: hv1/{amberflinta,cedarflinta}
+[a1.7]  2/77 ctr image=registry.test/app:1.14 scope=podman/system name=app state=running facts=2   on: hv1/{duskflinta,emberflinta}
+[a1.8]  2/77 ctr image=registry.test/app:1.15 scope=podman/system name=app state=running facts=2   on: hv1/{frostflinta,galeflinta}
+[a1.9]  2/77 ctr image=registry.test/app:1.16 scope=podman/system name=app state=running facts=2   on: hv1/{opalflinta,reefflinta}
+[a1.10]  2/77 ctr image=registry.test/app:1.17 scope=podman/system name=app state=running facts=2   on: hv1/{ambervalea,slateflinta}
+[a1.11]  2/77 ctr image=registry.test/app:1.18 scope=podman/system name=app state=running facts=2   on: hv1/{cedarvalea,duskvalea}
+[a1.12]  2/77 ctr image=registry.test/app:1.19 scope=podman/system name=app state=running facts=2   on: hv1/embervalea hv2/frostvalea
+[a1.13]  2/77 ctr image=registry.test/app:1.2 scope=podman/system name=app state=running facts=2   on: hv1/{frostottera,galeottera}
+[a1.14]  2/77 ctr image=registry.test/app:1.20 scope=podman/system name=app state=running facts=2   on: hv2/{galevalea,opalvalea}
+[a1.15]  2/77 ctr image=registry.test/app:1.21 scope=podman/system name=app state=running facts=2   on: hv2/{reefvalea,slatevalea}
+# … +10 more lines on 20 machines, between the lines above (the most machines) and below (the fewest): --all lists them, --json has them all
+[a1.26]  2/77 ctr image=registry.test/app:1.31 scope=podman/system name=app state=running facts=2   on: hv2/{cedarwrena,duskwrena}
+[a1.27]  2/77 ctr image=registry.test/app:1.32 scope=podman/system name=app state=running facts=2   on: hv2/{emberwrena,frostwrena}
+[a1.28]  2/77 ctr image=registry.test/app:1.33 scope=podman/system name=app state=running facts=2   on: hv2/{galewrena,opalwrena}
+[a1.29]  2/77 ctr image=registry.test/app:1.34 scope=podman/system name=app state=running facts=2   on: hv2/{reefwrena,slatewrena}
+[a1.30]  2/77 ctr image=registry.test/app:1.35 scope=podman/system name=app state=running facts=2   on: hv2/{ambercranea,cedarcranea}
+[a1.31]  2/77 ctr image=registry.test/app:1.36 scope=podman/system name=app state=running facts=2   on: hv2/{duskcranea,embercranea}
+[a1.32]  2/77 ctr image=registry.test/app:1.4 scope=podman/system name=app state=running facts=2   on: hv1/{amberherona,cedarherona}
+[a1.33]  2/77 ctr image=registry.test/app:1.5 scope=podman/system name=app state=running facts=2   on: hv1/{duskherona,emberherona}
+[a1.34]  2/77 ctr image=registry.test/app:1.6 scope=podman/system name=app state=running facts=2   on: hv1/{frostherona,galeherona}
+[a1.35]  2/77 ctr image=registry.test/app:1.7 scope=podman/system name=app state=running facts=2   on: hv1/{opalherona,reefherona}
+[a1.36]  2/77 ctr image=registry.test/app:1.8 scope=podman/system name=app state=running facts=2   on: hv1/{amberlakea,slateherona}
+[a1.37]  2/77 ctr image=registry.test/app:1.9 scope=podman/system name=app state=running facts=2   on: hv1/{cedarlakea,dusklakea}
+[a1.38]  1/77 ctr image=registry.test/app:0.7-old scope=podman/system name=app state=running facts=1   on: hv2/reefcranea
+[a1.39]  1/77 ctr image=registry.test/app:0.8-old scope=podman/system name=app state=running facts=1   on: hv2/opalcranea
+[a1.40]  1/77 ctr image=registry.test/app:0.9-old scope=podman/system name=app state=running facts=1   on: hv2/frostcranea
+[a1.u] unread: 3   hv1/slateottera hv2/{ambermossa,galecranea}   (not checked: say so)
+# [a2] port tcp/22   level=guests read=77 unread=3   total=74 on 74
+74/77 port tcp/22 sshd unit=ssh.service user=root bind=any   on: hv1/{amberflinta,amberherona,amberlakea,amberottera,ambervalea,cedarflinta,cedarherona,cedarlakea,cedarottera,cedarvalea,duskflinta,duskherona,dusklakea,duskottera,duskvalea,emberflinta,emberherona,emberlakea,emberottera,embervalea,frostflinta,frostherona,frostlakea,frostottera,galeflinta,galeherona,galelakea,galeottera,opalflinta,opalherona,opallakea,opalottera,reefflinta,reefherona,reeflakea,slateflinta,slateherona,slatelakea} hv2/{ambercranea,amberwrena,cedarcranea,cedarmossa,cedarterna,duskcranea,duskmossa,duskterna,duskwrena,embercranea,embermossa,emberterna,emberwrena,frostcranea,frostmossa,frostterna,frostvalea,frostwrena,galemossa,galeterna,galevalea,galewrena,opalcranea,opalmossa,opalterna,opalvalea,opalwrena,reefcranea,reefmossa,reefterna,reefvalea,reefwrena,slatemossa,slateterna,slatevalea,slatewrena}
+[a2.u] unread: 3   hv1/slateottera hv2/{ambermossa,galecranea}   (not checked: say so)

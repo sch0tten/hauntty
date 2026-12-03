@@ -1,0 +1,36 @@
+ Q udp UNCONN 0      0          127.0.0.53%lo:53   0.0.0.0:* users:(("socat",pid=11,fd=5)) ino:4451799 sk:10c3 cgroup:/ <->
+ Q udp UNCONN 0      0      192.0.2.13%enp1s0:68   0.0.0.0:* users:(("socat",pid=12,fd=5)) ino:4453525 sk:10c4 cgroup:/ <->
+ Q udp UNCONN 0      0                  [::1]:546     [::]:* users:(("socat",pid=13,fd=5)) ino:4452421 sk:10c5 cgroup:/ v6only:1 <->
+ Q tcp LISTEN 0      128              0.0.0.0:22   0.0.0.0:* users:(("sshd",pid=9,fd=3)) ino:4450912 sk:10c6 cgroup:/ <->
+ Q tcp LISTEN 0      5              127.0.0.1:9000 0.0.0.0:* users:(("shared srv",pid=21,fd=3),("shared srv",pid=20,fd=3),("shared srv",pid=19,fd=3),("shared srv",pid=14,fd=3)) ino:4450918 sk:10c7 cgroup:/ <->
+ Q tcp LISTEN 0      5                0.0.0.0:8080 0.0.0.0:* uid:65534 ino:4452424 sk:10c8 cgroup:/ <->
+ Q tcp LISTEN 0      128                 [::]:22      [::]:* users:(("sshd",pid=9,fd=4)) ino:4450914 sk:10c9 cgroup:/ v6only:1 <->
+ Q tcp LISTEN 0      5                      *:8888       *:* users:(("socat",pid=10,fd=5)) ino:4450181 sk:10ca cgroup:/ v6only:0 <->
+ S 4450181 10
+ S 4451799 11
+ S 4453525 12
+ S 4452421 13
+ S 4450918 14
+ S 4450918 19
+ S 4450918 20
+ S 4450918 21
+ S 4450912 9
+ S 4450914 9
+ P 10 socat
+ G 10 0::/
+ P 11 socat
+ G 11 0::/
+ P 12 socat
+ G 12 0::/
+ P 21 shared srv
+ G 21 0::/
+ P 9 sshd
+ G 9 0::/
+ P 14 shared srv
+ G 14 0::/
+ P 13 socat
+ G 13 0::/
+ P 20 shared srv
+ G 20 0::/
+ P 19 shared srv
+ G 19 0::/

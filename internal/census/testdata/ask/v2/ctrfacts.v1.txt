@@ -1,0 +1,20 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=22 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=5
+# [a1] ctr restarts>0   level=guests read=19 unread=1   total=3 on 3
+ 3/19 ctr restarts>0   on: hv1/vm-003 hv2/vm-{012,015}
+# the same machines, by what each one's line says (a machine can be on several lines):
+[a1.1]  1/19 ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8003->8080/tcp restarts>0 restart=always net=podman   on: hv1/vm-003
+[a1.2]  1/19 ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8012->8080/tcp restarts>0 restart=always net=podman   on: hv2/vm-012
+[a1.3]  1/19 ctr podman/system front image=registry.test/front:2.1 state=running ports=0.0.0.0:8015->8080/tcp restarts>0 restart=always net=podman   on: hv2/vm-015
+[a1.u] unread: 1   hv1/vm-009   (not checked: say so)
+# [a2] ctr ip=192.0.2.14   level=guests read=19 unread=1   total=1 on 1
+ 1/19 ctr podman/user:appsvc queue image=registry.test/queue:7 state=running ports=0.0.0.0:5672->5672/tcp restarts=0 restart=always net=podman   on: hv1/vm-008
+[a2.u] unread: 1   hv1/vm-009   (not checked: say so)
+# [a3] ctr image=*redis* bind=any   level=guests read=19 unread=1   total=2 on 2
+ 2/19 ctr podman/system cache image=docker.io/library/redis:7 state=running ports=0.0.0.0:6379->6379/tcp restarts=0 restart=always net=podman   on: hv1/vm-006 hv2/vm-014
+[a3.u] unread: 1   hv1/vm-009   (not checked: say so)
+# [a4] count ctr.restarted>0   level=guests read=19 unread=1   total=3 on 3
+ 3/19 count ctr.restarted=1   on: hv1/vm-003 hv2/vm-{012,015}
+[a4.u] unread: 1   hv1/vm-009   (not checked: say so)
+# [a5] ctr restarts>0 by image   level=guests read=19 unread=1   total=3 on 3
+ 3/19 ctr image=registry.test/front:2.1 scope=podman/system name=front state=running restart=always net=podman facts=3   on: hv1/vm-003 hv2/vm-{012,015}
+[a5.u] unread: 1   hv1/vm-009   (not checked: say so)

@@ -1,0 +1,35 @@
+name: Dependency review
+
+# A pull request does not add, or move to, a version of a dependency (a Go
+# module or an action) that has a known vulnerability. It reads the
+# difference between the dependency graphs of the base and the head.
+#
+# PUBLIC REPOSITORIES ONLY. For a repository owned by a user account, the
+# dependency review API exists only when the repository is public; anywhere
+# else (a fork that is kept closed) the job is skipped.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: dependency review
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # read the dependency graphs of the two commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low

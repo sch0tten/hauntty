@@ -1,0 +1,9 @@
+# Codecov keeps the history of the uploaded coverage profiles and decides
+# nothing. The gate is the floor in .github/coverage-floor.txt, which CI
+# enforces itself (the coverage job in workflows/ci.yml), so Codecov sets no
+# commit status and writes no comment on pull requests.
+coverage:
+  status:
+    project: off
+    patch: off
+comment: false

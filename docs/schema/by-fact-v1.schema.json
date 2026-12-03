@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "agreeResult": {
+      "additionalProperties": true,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/agreeVerdict"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "uncovered": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "level",
+        "read",
+        "rules",
+        "uncovered",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "agreeVerdict": {
+      "additionalProperties": true,
+      "properties": {
+        "allowed": {
+          "type": "integer"
+        },
+        "broken": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "holds": {
+          "type": "boolean"
+        },
+        "not_judged": {
+          "type": "string"
+        },
+        "not_read": {
+          "items": {
+            "$ref": "#/$defs/askNotRead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "broken",
+        "holds",
+        "query",
+        "verb"
+      ],
+      "type": "object"
+    },
+    "askLine": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "fact": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "of": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "fact",
+        "machines",
+        "of"
+      ],
+      "type": "object"
+    },
+    "askNotRead": {
+      "additionalProperties": true,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "area",
+        "machines"
+      ],
+      "type": "object"
+    },
+    "factLevel": {
+      "additionalProperties": true,
+      "properties": {
+        "depth": {
+          "type": "integer"
+        },
+        "domains": {
+          "type": "integer"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/factLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "string"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "unread": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "depth",
+        "facts",
+        "level",
+        "read",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "factLine": {
+      "additionalProperties": true,
+      "properties": {
+        "blind": {
+          "type": "boolean"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "except": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "fact": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "on": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "fact"
+      ],
+      "type": "object"
+    },
+    "factView": {
+      "additionalProperties": true,
+      "properties": {
+        "agreements": {
+          "$ref": "#/$defs/agreeResult"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "levels": {
+          "items": {
+            "$ref": "#/$defs/factLevel"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "machines": {
+          "type": "integer"
+        },
+        "reach": {
+          "type": "string"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "saved": {
+          "type": "string"
+        },
+        "taken": {
+          "type": "string"
+        },
+        "unread": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "complete",
+        "facts",
+        "levels",
+        "machines",
+        "read",
+        "unread"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/by-fact-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/factView"
+    }
+  ],
+  "description": "One entry per distinct fact per level, with the machines that state it — full names, every fact (the text view's folding and caps do not apply). See `hauntty inventory --contract`.",
+  "title": "hauntty census by fact (inventory --by-fact --json), contract v1"
+}

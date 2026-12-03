@@ -1,0 +1,34 @@
+## exec, one target
+rc=0 lines=3 cwd=/srv/app
+## exec, failed with stderr
+rc=2 lines=0 stderr=4 cwd=/root
+## exec, timed out, a background job, output over the budget
+rc=143 lines=90000 stderr=1 timeout=1 bg=4242,4243 cwd="/var/log dir" ref="hauntty read -s x-hv1 --seq 7 --stream stdout"
+## connect / spawn
+HAUNTTY_NAME=x-hv1 HAUNTTY_SID=aaaa1111 host=ops@hv1 status=started
+HAUNTTY_NAME=x-hv2 HAUNTTY_SID=bbbb2222 host=hv2 status=reused
+HAUNTTY_NAME=build HAUNTTY_SID=cccc3333 status=spawned
+## kill
+killed=build sid=cccc3333 host=ops@hv1 kind=spawned daemon=running others=2
+killed=x-hv1 sid=aaaa1111 host=ops@hv1 kind=primary daemon=stopped others_ended=2
+## wait
+state=done rc=0 lines=12 stderr=0
+state=matched line="2026-12-01 job DONE in 41s"
+state=timeout note="pid 4242 still running"
+## wait --until
+target=hv1 met=true attempts=3 elapsed=2.1s
+target=hv1/vm-004 met=false attempts=60 elapsed=60.0s last_rc=7 last="curl: (7) Failed to connect"
+target=hv2/vm-031 met=unknown error=guest_exec_failed reason="agent timed out"
+## error
+error: session_busy: session x-hv1 is running seq 4 (for 12s) — next: hauntty wait -s x-hv1 --seq 4; or re-run with --queue
+## error
+error: session_not_found: session x-hv9: not found in any active daemon — next: hauntty connect hv9 --name x
+## error
+error: ask_invalid: --ask 'prot tcp/22': "prot" is not a kind of the census (valid: machine count vm ctr port unit pkg kerr blind) — next: --ask 'port tcp/22'
+## error
+error: target_not_runnable: nothing was run: 1 of the 2 machines named cannot be run on — hv1/vm-007: the domain is shut off, not running the other 1 can be run on — next: --on 'hv1/vm-001'
+## error
+error: failed: provide a command, or --script <file> (--script - reads stdin)
+## fan-out, two targets
+# hauntty exec by-output v1 targets=2 ok=2 failed=0 unreachable=0 view=by-output
+2/2 rc=0 out=6.12.9-amd64   on: hv{1,2}

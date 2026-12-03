@@ -1,0 +1,39 @@
+# hauntty census by-fact v2 taken=2026-12-01T09:00:00Z machines=62 complete=false read=60 unread=2 facts=51 saved=/home/u/.hauntty/census/x/20261201T090000.000Z.flat reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service
+# agreements: default (7 rules) at level=guests — 4 hold on all 58 read machines; 3 broken (below); 2 unread not judged
+broken: every unit system logship.service state=active
+ 2/58 not unit system logship.service state=active   on: hv1/vm-010 hv2/vm-039
+broken: no unit state=failed
+ 3/58 unit system scratch.mount state=failed enabled=generated desc=/scratch   on: hv1/vm-{007,024} hv2/vm-041
+broken: no pkg zlib1g version<1:1.3.dfsg+really1.3.1-1
+ 5/58 pkg zlib1g version=1:1.3.dfsg-3.1 mgr=dpkg   on: hv1/vm-{006,019} hv2/vm-{032,045,058}
+unread: 2   hv1/vm-009 hv2/vm-055   (not judged by any rule: say so)
+# not covered by any rule:
+# guests totals running_ctr=44 failed_units=3 read=58 unread=2 with_ctr=29 by_scope=docker/system:10,podman/system:19,podman/user:15 by_image=registry.test/front:2.1:19,registry.test/queue:7:15,registry.test/cache:5:5,registry.test/worker:1.0.3:5 port_tcp=212 kerr_machines=3
+# ctr: 29 of 58 machines run containers; 29 none; 2 unread
+# unit failed: 3 of 58 machines have a failed unit; 55 none; 2 unread
+# kerr: 3 of 58 machines have kernel errors (1 distinct, below); 55 none; 2 unread
+# unit logship.service: 56 active, 2 inactive; 2 unread
+# pkg zlib1g: 2 version(s) on 58 machines (below), 0 absent; 2 unread
+ 2    blind contents not censused — agent not answering   on: hv1/vm-009 hv2/vm-055
+ 1/58 kerr "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr <n>" count=3 prio=err   on: hv2/vm-041
+ 1/58 kerr "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr <n>" count=4 prio=err   on: hv1/vm-007
+ 1/58 kerr "XFS (vdc): metadata I/O error in \"xfs_buf_ioend\" at daddr <n>" count=6 prio=err   on: hv1/vm-024
+ 2/62 vm agent=absent   on: hv1/vm-009 hv2/vm-055
+ 2/62 vm nested=no   on: hv1/vm-009 hv2/vm-055
+ 2/62 vm state="shut off"   on: hv1/spare-hv1 hv2/spare-hv2
+ 3/58 machine kerr>0   on: hv1/vm-{007,024} hv2/vm-041
+ 3/58 count unit.failed=1   on: hv1/vm-{007,024} hv2/vm-041
+ 5/58 count ctr=4   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+ 5/58 ctr docker/system cache image=registry.test/cache:5 state=running   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+ 5/58 ctr docker/system worker image=registry.test/worker:1.0.3 state=running   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+ 6/58 port tcp/7070 beacon unit=telemetry.service user=nobody bind=any   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
+15/58 count ctr.user>0   on: [S1] hv1/vm-{004,008,012,016,020,024,028} hv2/vm-{032,036,040,044,048,052,056,060}
+15/58 ctr podman/user:appsvc queue image=registry.test/queue:7 state=running ports=0.0.0.0:5672->5672/tcp   on: [S1]
+19/58 count ctr.system>0   on: [S2] hv1/vm-{003,006,012,015,018,021,024,027,030} hv2/vm-{033,036,039,042,045,048,051,054,057,060}
+19/58 ctr podman/system front image=registry.test/front:2.1 state=running ports=*(19)   on: [S2]
+24/58 count ctr=1   on: hv1/vm-{003,004,006,008,015,016,018,020,021,027,028,030} hv2/vm-{032,033,039,040,042,044,045,051,052,054,056,057}
+29/58 count ctr>0   on: hv1/vm-{003,004,006,008,012,015,016,018,020,021,024,027,028,030} hv2/vm-{032,033,036,039,040,042,044,045,048,051,052,054,056,057,060}
+58/62 vm agent=ok   except: hv1/spare-hv1 hv1/vm-009 hv2/spare-hv2 hv2/vm-055
+58/62 vm nested=guest-agent   except: hv1/spare-hv1 hv1/vm-009 hv2/spare-hv2 hv2/vm-055
+60/62 vm state=running
+# common: 12 facts on all 58 (--common lists them)

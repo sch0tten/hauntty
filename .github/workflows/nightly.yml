@@ -1,0 +1,202 @@
+name: Nightly
+
+# What is too slow, or too dependent on the day, to run on every change:
+# minutes of fuzzing per target, the end-to-end suite against an estate drawn
+# from a new seed each night, and the vulnerability database as it is today.
+#
+# A scheduled run that fails opens one issue, or adds to the one already
+# open; the first night that passes closes it. A manual run reports nothing.
+#
+# GitHub runs a schedule only from the default branch, and stops it in a
+# repository that has had no activity for 60 days.
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # 03:17 UTC, off the hour
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Estate seed (empty picks a random one)
+        default: ''
+      nodes:
+        description: Number of nodes
+        default: '5'
+      fuzztime:
+        description: Fuzzing time per target
+        default: 5m
+
+permissions: {}
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  # Minutes, not seconds, of what a peer on the socket can send. A failing
+  # input is kept as an artifact so it can be replayed and committed.
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the code
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every target `tools/ci/fuzz.sh --list` prints; the fuzz job in
+        # ci.yml fails when the two lists differ.
+        target:
+          - FuzzAnswerNames
+          - FuzzDecodeRequest
+          - FuzzLineWireLen
+          - FuzzParseGuestKernel
+          - FuzzParsePrimarySID
+          - FuzzParseProbe
+          - FuzzParseRemoteProbe
+          - FuzzParseSID
+          - FuzzParseSS
+          - FuzzParseStagedProbe
+          - FuzzParseStorageConf
+          - FuzzParseUntil
+          - FuzzProbeSectionData
+          - FuzzProbeSectionParsers
+          - FuzzReadCap
+          - FuzzReadOutput
+          - FuzzSSHXDeployDecision
+          - FuzzSSHXListRows
+          - FuzzSSHXPlatform
+          - FuzzSSHXStageDir
+          - FuzzServeFrames
+          - FuzzShellProbeCensus
+          - FuzzUnpackReply
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          FUZZTIME: ${{ inputs.fuzztime || '5m' }}
+        run: tools/ci/fuzz.sh "$TARGET" "$FUZZTIME"
+      - name: keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure-${{ matrix.target }}
+          path: '**/testdata/fuzz/${{ matrix.target }}/'
+          if-no-files-found: warn
+          retention-days: 30
+
+  # The real binary over real ssh, against an estate nobody has seen: five
+  # nodes generated from a seed drawn tonight. The pull-request run uses a
+  # fixed seed; this one finds what that estate happens not to contain.
+  e2e:
+    name: end-to-end, random estate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the code
+    outputs:
+      seed: ${{ steps.estate.outputs.seed }}
+      nodes: ${{ steps.estate.outputs.nodes }}
+    env:
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags, so the build is stamped like a release build
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: pick the estate
+        id: estate
+        env:
+          SEED_INPUT: ${{ inputs.seed }}
+          NODES_INPUT: ${{ inputs.nodes || '5' }}
+        run: |
+          seed=$SEED_INPUT
+          if [ -z "$seed" ]; then
+            seed=$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')
+          fi
+          case "$seed" in ''|*[!0-9]*) echo "::error::the seed must be a non-negative integer"; exit 1 ;; esac
+          case "$NODES_INPUT" in ''|*[!0-9]*) echo "::error::nodes must be a number"; exit 1 ;; esac
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          echo "nodes=$NODES_INPUT" >> "$GITHUB_OUTPUT"
+          # Printed first, so that a run that dies later can still be reproduced.
+          echo "::notice title=Estate::seed $seed, $NODES_INPUT nodes. Reproduce: E2E_SEED=$seed E2E_NODES=$NODES_INPUT e2e/run.sh"
+          {
+            echo "### End-to-end estate"
+            echo
+            echo "Seed \`$seed\`, $NODES_INPUT nodes. To reproduce:"
+            echo
+            echo "    E2E_SEED=$seed E2E_NODES=$NODES_INPUT e2e/run.sh"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: run the suite
+        env:
+          E2E_SEED: ${{ steps.estate.outputs.seed }}
+          E2E_NODES: ${{ steps.estate.outputs.nodes }}
+          E2E_WORKDIR: ${{ runner.temp }}/hauntty-e2e
+        run: e2e/run.sh
+      - name: upload the driver log and the daemons' logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hauntty-e2e-logs-seed-${{ steps.estate.outputs.seed }}
+          path: |
+            ${{ runner.temp }}/hauntty-e2e/logs/
+            ${{ runner.temp }}/hauntty-e2e/estate/estate.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  # The code has not changed since yesterday; the vulnerability database may
+  # have. This is the check that tells a quiet repository about a new advisory.
+  vulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out the code
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # At the version the Makefile pins, as in ci.yml.
+      - name: govulncheck
+        run: make vulncheck
+
+  # One issue for a failing night, closed by the first passing one.
+  report:
+    name: report
+    needs: [fuzz, e2e, vulncheck]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the script
+      issues: write # open, comment on and close the nightly issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT: ${{ github.sha }}
+          RESULT_FUZZ: ${{ needs.fuzz.result }}
+          RESULT_E2E: ${{ needs.e2e.result }}
+          RESULT_VULNCHECK: ${{ needs.vulncheck.result }}
+          E2E_SEED: ${{ needs.e2e.outputs.seed }}
+          E2E_NODES: ${{ needs.e2e.outputs.nodes }}
+        run: tools/ci/nightly-issue.sh

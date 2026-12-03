@@ -1,0 +1,56 @@
+{
+ "Id": "8f20b897b1aa",
+ "Created": "2026-12-02T22:43:36.645778047Z",
+ "Path": "sleep",
+ "Args": [
+  "100000"
+ ],
+ "State": {
+  "Status": "running",
+  "Running": true,
+  "Paused": false,
+  "Restarting": false,
+  "OOMKilled": false,
+  "Dead": false,
+  "Pid": 281,
+  "ExitCode": 0,
+  "Error": "",
+  "StartedAt": "2026-12-02T22:43:36.677031117Z",
+  "FinishedAt": "0001-01-01T00:00:00Z"
+ },
+ "Image": "sha256:000000000000",
+ "Name": "/multi",
+ "RestartCount": 0,
+ "HostConfig": {
+  "NetworkMode": "bridge",
+  "RestartPolicy": {
+   "Name": "no",
+   "MaximumRetryCount": 0
+  },
+  "AutoRemove": false
+ },
+ "Config": {
+  "Image": "docker.io/library/alpine:3.20",
+  "Env": [
+   "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  ]
+ },
+ "NetworkSettings": {
+  "Networks": {
+   "backnet": {
+    "IPAddress": "198.51.100.12",
+    "IPPrefixLen": 24,
+    "IPv6Gateway": "",
+    "GlobalIPv6Address": "",
+    "GlobalIPv6PrefixLen": 0
+   },
+   "frontnet": {
+    "IPAddress": "192.0.2.14",
+    "IPPrefixLen": 24,
+    "IPv6Gateway": "",
+    "GlobalIPv6Address": "",
+    "GlobalIPv6PrefixLen": 0
+   }
+  }
+ }
+}

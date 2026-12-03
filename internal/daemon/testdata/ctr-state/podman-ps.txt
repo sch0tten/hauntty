@@ -1,0 +1,11 @@
+ffee51eec739	web	docker.io/library/alpine:3.20	running	Up 11 minutes	
+1244a9e8927d	crashy	docker.io/library/alpine:3.20	running	Up Less than a second	
+52dd667b0ea3	onfail	docker.io/library/alpine:3.20	exited	Exited (7) 11 minutes ago	
+eaf295ee2c91	oneshot	docker.io/library/alpine:3.20	exited	Exited (1) 11 minutes ago	
+7fec7dc9f924	cleanexit	docker.io/library/alpine:3.20	exited	Exited (0) 11 minutes ago	
+678f728be50c	neverstarted	docker.io/library/alpine:3.20	created	Created	
+8f20b897b1aa	multi	docker.io/library/alpine:3.20	running	Up 11 minutes	0.0.0.0:6379->6379/tcp
+7dd4854a897a	unless	docker.io/library/alpine:3.20	running	Up 11 minutes	
+0855fdc3e730	hostnet	docker.io/library/alpine:3.20	running	Up 11 minutes	
+521d7d69e8bc	bridged	docker.io/library/alpine:3.20	running	Up 11 minutes	0.0.0.0:8081->80/tcp, 127.0.0.1:5432->5432/tcp
+1a24c90f7851	v6	docker.io/library/alpine:3.20	running	Up 11 minutes	:::9443->443/tcp

@@ -1,0 +1,41 @@
+name: DCO
+
+# Every commit of every pull request carries a `Signed-off-by:` line: the
+# author's statement, under the Developer Certificate of Origin, that they
+# have the right to submit it (CONTRIBUTING.md, "Sign-off"). Maintainers'
+# pull requests are held to it like anyone's.
+#
+# It runs in the public repository only: a private mirror's pull requests
+# are not contributions.
+#
+# The trigger is pull_request, not pull_request_target: the job has a
+# read-only token and no secrets, and it reads commit messages and runs
+# nothing from the pull request.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: dco-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signed-off:
+    name: commits are signed off
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read the pull request's commits
+    steps:
+      # The merge commit GitHub prepares: its first parent is the base, its
+      # second the head of the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: every commit has a Signed-off-by line
+        run: tools/ci/dco.sh 'HEAD^1' 'HEAD^2'

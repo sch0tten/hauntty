@@ -1,0 +1,11 @@
+ Q udp UNCONN 0      0          127.0.0.53%lo:53   0.0.0.0:* ino:4451799 sk:10c3 cgroup:/ <->
+ Q udp UNCONN 0      0      192.0.2.13%enp1s0:68   0.0.0.0:* ino:4453525 sk:10c4 cgroup:/ <->
+ Q udp UNCONN 0      0                  [::1]:546     [::]:* ino:4452421 sk:10c5 cgroup:/ v6only:1 <->
+ Q tcp LISTEN 0      128              0.0.0.0:22   0.0.0.0:* ino:4450912 sk:10c6 cgroup:/ <->
+ Q tcp LISTEN 0      5              127.0.0.1:9000 0.0.0.0:* ino:4450918 sk:10c7 cgroup:/ <->
+ Q tcp LISTEN 0      5                0.0.0.0:8080 0.0.0.0:* users:(("socat",pid=18,fd=5)) uid:65534 ino:4452424 sk:10c8 cgroup:/ <->
+ Q tcp LISTEN 0      128                 [::]:22      [::]:* ino:4450914 sk:10c9 cgroup:/ v6only:1 <->
+ Q tcp LISTEN 0      5                      *:8888       *:* ino:4450181 sk:10ca cgroup:/ v6only:0 <->
+ S 4452424 18
+ P 18 socat
+ G 18 0::/

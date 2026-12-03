@@ -1,0 +1,20 @@
+version: 2
+
+# Version updates wait seven days after a release before they are proposed:
+# most compromised releases are found and withdrawn within days. Security
+# updates are not delayed by a cooldown.
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

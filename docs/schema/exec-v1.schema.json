@@ -1,0 +1,545 @@
+{
+  "$defs": {
+    "eachCoverage": {
+      "additionalProperties": true,
+      "properties": {
+        "covered_by": {
+          "type": "string"
+        },
+        "domains": {
+          "type": "integer"
+        },
+        "guest_parallel": {
+          "type": "integer"
+        },
+        "guest_parallel_min": {
+          "type": "integer"
+        },
+        "hypervisor": {
+          "type": "string"
+        },
+        "list_attempts": {
+          "type": "integer"
+        },
+        "list_failed": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "pressure_guard": {
+          "type": "string"
+        },
+        "ran": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "throttled": {
+          "type": "number"
+        },
+        "vm_match": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vms_filtered": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "domains",
+        "hypervisor",
+        "ran",
+        "running",
+        "skipped"
+      ],
+      "type": "object"
+    },
+    "eachGroup": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rc": {
+          "type": "integer"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "stdout": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stdout_lines": {
+          "type": "integer"
+        },
+        "stdout_ref": {
+          "type": "string"
+        },
+        "stdout_text": {
+          "type": "string"
+        },
+        "timed_out": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "count",
+        "machines",
+        "stdout",
+        "stdout_lines",
+        "stdout_text"
+      ],
+      "type": "object"
+    },
+    "eachOutputShape": {
+      "additionalProperties": true,
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/eachGroup"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/eachResult"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "selection": {
+          "$ref": "#/$defs/fanSelection"
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/eachSkip"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/eachSummary"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "results",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "eachResult": {
+      "additionalProperties": true,
+      "properties": {
+        "agent_truncated": {
+          "type": "boolean"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "queued_behind": {
+          "type": "integer"
+        },
+        "rc": {
+          "type": "integer"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "session_name": {
+          "type": "string"
+        },
+        "sid": {
+          "type": "string"
+        },
+        "stderr": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stderr_lines": {
+          "type": "integer"
+        },
+        "stderr_ref": {
+          "type": "string"
+        },
+        "stderr_truncated": {
+          "type": "integer"
+        },
+        "stdout": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stdout_lines": {
+          "type": "integer"
+        },
+        "stdout_offset": {
+          "type": "integer"
+        },
+        "stdout_ref": {
+          "type": "string"
+        },
+        "stdout_text": {
+          "type": "string"
+        },
+        "stdout_truncated": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "string"
+        },
+        "timed_out": {
+          "type": "boolean"
+        },
+        "via": {
+          "type": "string"
+        },
+        "waited_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stderr_lines",
+        "stdout_lines",
+        "target",
+        "via"
+      ],
+      "type": "object"
+    },
+    "eachSkip": {
+      "additionalProperties": true,
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "target"
+      ],
+      "type": "object"
+    },
+    "eachSummary": {
+      "additionalProperties": true,
+      "properties": {
+        "all_running_guests": {
+          "type": "boolean"
+        },
+        "coverage": {
+          "items": {
+            "$ref": "#/$defs/eachCoverage"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "guest_parallel": {
+          "type": "integer"
+        },
+        "guest_parallel_min": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "integer"
+        },
+        "pressure_guard": {
+          "type": "string"
+        },
+        "retried": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "targets": {
+          "type": "integer"
+        },
+        "throttled": {
+          "type": "number"
+        },
+        "vm_match": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "vms_filtered": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "failed",
+        "ok",
+        "targets"
+      ],
+      "type": "object"
+    },
+    "execResult": {
+      "additionalProperties": true,
+      "properties": {
+        "background_pids": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "elapsed_s": {
+          "type": "number"
+        },
+        "error": {
+          "type": "string"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "prompts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "queued_behind": {
+          "type": "integer"
+        },
+        "rc": {
+          "type": "integer"
+        },
+        "reattached": {
+          "type": "boolean"
+        },
+        "redactions": {
+          "type": "integer"
+        },
+        "resolved_via": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "session_name": {
+          "type": "string"
+        },
+        "sid": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "stderr": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stderr_lines": {
+          "type": "integer"
+        },
+        "stderr_ref": {
+          "type": "string"
+        },
+        "stdin_bytes": {
+          "type": "integer"
+        },
+        "stdout": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "stdout_lines": {
+          "type": "integer"
+        },
+        "stdout_offset": {
+          "type": "integer"
+        },
+        "stdout_ref": {
+          "type": "string"
+        },
+        "timed_out": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "duration_ms",
+        "elapsed_s",
+        "seq",
+        "sid",
+        "state",
+        "stderr_lines",
+        "stdout_lines"
+      ],
+      "type": "object"
+    },
+    "fanSelection": {
+      "additionalProperties": true,
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "from": {
+          "type": "string"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
+        "not_checked": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "taken": {
+          "type": "string"
+        },
+        "targets": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "targets"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/exec-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/execResult"
+    },
+    {
+      "$ref": "#/$defs/eachOutputShape"
+    }
+  ],
+  "description": "exec -s \u003csession\u003e --json prints one result object (errors too: state \"error\" with error_code). exec --each … --json prints {selection, results[], groups[], skipped[], summary}: results has one row per machine, keyed target, whose stdout is an array of lines and stdout_text the same lines as one string; groups is the same per distinct result. --lean drops zero values. Outside the script profile the envelope also carries \"profile\". Properties are only ever added; ignore the ones you do not know.",
+  "title": "hauntty exec --json: one command's result, or with --each the fan-out object"
+}

@@ -1,0 +1,9 @@
+65aa8b9ec001	hostnet	alpine:3.20	running	Up 11 minutes	
+3836215ead57	unless	alpine:3.20	running	Up 11 minutes	
+9cbf9cbab3e6	multi	alpine:3.20	running	Up 11 minutes	0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+dd0b78c60923	neverstarted	alpine:3.20	created	Created	
+07969b9d10c7	cleanexit	alpine:3.20	exited	Exited (0) 11 minutes ago	
+4d48f3f49cfa	oneshot	alpine:3.20	exited	Exited (1) 11 minutes ago	
+576b82681a42	onfail	alpine:3.20	exited	Exited (7) 11 minutes ago	
+92e56ae33b70	crashy	alpine:3.20	restarting	Restarting (3) 34 seconds ago	
+92d870aba6f6	web	alpine:3.20	running	Up 11 minutes	0.0.0.0:8080->80/tcp, 127.0.0.1:9090->90/tcp

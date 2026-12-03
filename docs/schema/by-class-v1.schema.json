@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "classDef": {
+      "additionalProperties": true,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "count",
+        "values"
+      ],
+      "type": "object"
+    },
+    "classRow": {
+      "additionalProperties": true,
+      "properties": {
+        "classes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "handle": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "classes",
+        "machines"
+      ],
+      "type": "object"
+    },
+    "classView": {
+      "additionalProperties": true,
+      "properties": {
+        "agreement": {
+          "type": "string"
+        },
+        "allowed": {
+          "type": "integer"
+        },
+        "kinds": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/classDef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "level": {
+          "type": "string"
+        },
+        "machines": {
+          "type": "integer"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "order": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "read": {
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/classRow"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "saved": {
+          "type": "string"
+        },
+        "taken": {
+          "type": "string"
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread_above": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "values": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kinds",
+        "level",
+        "machines",
+        "order",
+        "read",
+        "rows",
+        "unread"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/by-class-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/classView"
+    }
+  ],
+  "description": "Per kind the distinct value sets (classes), and one row per distinct combination of classes with the machines that have it: every machine read is in exactly one row, an unread machine in none. See `hauntty inventory --contract`.",
+  "title": "hauntty census by class (inventory --by-class --json), contract v1"
+}

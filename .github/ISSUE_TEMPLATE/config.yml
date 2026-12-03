@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/sch0tten/hauntty/security/advisories/new
+    about: Privately, through a GitHub security advisory. Please do not open a public issue.

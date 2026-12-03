@@ -1,0 +1,217 @@
+# golangci-lint v2. Run for both platforms the binary is built for; some files
+# exist on one only:
+#
+#   GOOS=linux  golangci-lint run ./...
+#   GOOS=darwin golangci-lint run ./...
+#   golangci-lint run --build-tags e2e ./e2e/...     (the end-to-end suite)
+#
+# The set is small on purpose: every linter here reports things this project
+# treats as defects, and the tree is clean under all of them. There is no
+# //nolint in the source. Where a finding is deliberate, the reason is written
+# once below, next to what it excuses.
+version: "2"
+
+run:
+  tests: true
+
+formatters:
+  enable:
+    - gofmt # with the toolchain go.mod names: CI formats with that one
+
+linters:
+  default: none
+  enable:
+    # The core: correctness.
+    - govet
+    - staticcheck # includes the former gosimple and stylecheck
+    - unused
+    - ineffassign
+    - errcheck
+    # Cheap, and each has caught something real in a tree like this one.
+    - misspell
+    - unconvert
+    - wastedassign
+    - copyloopvar
+    - durationcheck # duration * duration
+    - reassign # assigning another package's variables (io.EOF, …)
+    - gocheckcompilerdirectives # a mistyped //go: directive is silently a comment
+    - usetesting # t.Setenv, t.TempDir, t.Context over their os equivalents
+    # Source that does not show what it contains. Fixtures here deliberately
+    # carry terminal escapes and bidi overrides; they are written as escapes.
+    - bidichk
+    - asciicheck
+    # Documentation is part of the build: a package without a package
+    # comment or an exported name without a doc comment fails.
+    - revive
+    # A //nolint must name its linter and say why.
+    - nolintlint
+    # Errors: compared and unpacked with errors.Is / errors.As, and wrapped
+    # with %w wherever a caller may need to tell one from another.
+    - errorlint
+    # An HTTP response body that is never closed.
+    - bodyclose
+    # Security-relevant patterns. Which of its rules apply to this program,
+    # and why the others do not, is set out under settings.gosec.
+    - gosec
+
+  settings:
+    staticcheck:
+      checks:
+        - all
+        # A quick-fix suggestion, not a diagnostic: it would rewrite
+        #   !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-')
+        # into a chain of negated comparisons. The validators here read as
+        # the rule they implement ("not one of the allowed characters").
+        - -QF1001
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+    usetesting:
+      # A test that binds a unix socket needs a path under 104 bytes, which
+      # t.TempDir is not on macOS: testenv.ShortDir makes that directory.
+      # The one other caller needs a parent with no ancestor writable by
+      # others, which the default temp directory is not on Linux.
+      os-mkdir-temp: false
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    gosec:
+      # gosec runs on every file but tests (see exclusions below). A rule
+      # that does not fit this program is switched off here with the reason;
+      # every other rule holds with no exception.
+      excludes:
+        # G104, an unchecked error: errcheck owns that question, with the
+        # kinds of call it lets go named and explained under its settings.
+        - G104
+        # G304 (a file opened by a path held in a variable) and G204 (a
+        # command run with arguments held in variables) describe this
+        # program's job: it reads the files and runs the commands that its
+        # operator names. What arrives from the other side of a trust
+        # boundary is checked where it is used, not at every open or exec:
+        # an ssh destination by sshx.CheckTarget, a session ID reported by a
+        # remote before it becomes a socket path or a command word by
+        # looksLikeSID, a daemon socket by protocol.DialDaemon (its owner
+        # and the process at its other end must be the caller's own
+        # account), a value placed in a remote shell line by shell quoting,
+        # a staged binary by the guarded command line that checks its digest
+        # before running it, and a signal or a removal by osguard. A rule
+        # that flags every os.Open(path) and exec.Command(name, args...)
+        # cannot tell those places from the others.
+        - G304
+        - G204
+        # G703 (path traversal) and G706 (log injection) follow values by
+        # taint analysis, and here they flag paths built from this process's
+        # own environment and command line (HOME, KUBECONFIG, a ref the
+        # operator typed) and log lines holding values that arrived on a
+        # daemon socket, which only the daemon's own account can connect to.
+        # The analysis knows no sanitiser: a value logged with %q, or one
+        # checked against an allow-list, is flagged like a raw one. Text a
+        # peer may choose freely (the label of a lease holder) is logged
+        # with %q, so a line break in it cannot start a forged log line;
+        # session names pass ValidateName ([a-z0-9-]) before a session
+        # exists; session IDs and their directories are generated by the
+        # daemon.
+        - G703
+        - G706
+        # G602, a slice index it cannot prove in range: every report in this
+        # tree is an index that a range loop or a length check bounds, which
+        # the analysis does not follow. Go checks every index at run time,
+        # so a wrong one is a panic, never a read outside the slice.
+        - G602
+        # G103, use of package unsafe: the three files that import it need
+        # it to talk to the operating system in its own layout. gpu_nvml.go
+        # calls the NVIDIA driver's C library through purego and passes it
+        # pointers to the structs it fills; procmon_darwin.go does the same
+        # with libSystem (mach_timebase_info, proc_pid_rusage);
+        # health_darwin.go reads the binary structs that sysctl returns
+        # after checking their length. The rule flags each such call, and
+        # there is no other way to make it.
+        - G103
+      config:
+        # The file-mode rules (G301 directories, G302 os.Chmod and
+        # os.OpenFile, G306 os.WriteFile) compare a mode with a limit bit by
+        # bit. Directories may be readable by others: one is created 0755
+        # only where its content is meant for another account (the
+        # end-to-end estate, copied into containers whose services run
+        # under other users; the shared per-user directories a shell
+        # completion script goes in), and private state lives in 0700
+        # directories that name their own mode. G302 allows 0700 because
+        # os.Chmod is also how a directory is made private, and a directory
+        # needs its x bit for its owner to enter it. G306 allows 0644 for
+        # the one file written to be read by anyone, the shell completion
+        # script, which is generated from the command set and holds nothing
+        # of its user's; every file that holds state or a payload names 0600
+        # where it is written. Nothing is allowed to be writable by anyone
+        # but its owner.
+        G301: "0755"
+        G302: "0700"
+        G306: "0644"
+    errcheck:
+      # An unchecked error is a finding unless the call is one of the
+      # following. Each group is a decision about a kind of call, made once.
+      exclude-functions:
+        # 1. A message to a peer that may be gone. The daemon answers a
+        #    client that can disconnect at any moment and a client's request
+        #    is followed by a Decode: a failed write shows up there, as the
+        #    read error, with nothing more to do about the write itself.
+        - (*github.com/sch0tten/hauntty/internal/protocol.Encoder).Encode
+        # 2. Tearing a connection down, and arming a deadline on one. Both
+        #    fail only on a connection that is already closed, which the
+        #    next read or write reports.
+        - (net.Conn).Close
+        - (net.Listener).Close
+        - (net.Conn).SetDeadline
+        - (net.Conn).SetReadDeadline
+        # 3. Closing something that was read. A file whose content a caller
+        #    relies on (a pushed file, a saved census) is written to a
+        #    temporary file whose Close IS checked before the rename
+        #    (transfer.go, invsave.go). What is left is the Close of a file,
+        #    directory handle or response body that was only read, of a
+        #    terminal, and of an append-only log after a write that was
+        #    checked (session.log, corpus.jsonl).
+        - (*os.File).Close
+        - (*os.Root).Close
+        - (io.Closer).Close
+        - golang.org/x/sys/unix.Close
+        # 4. Best-effort removal: a stale socket, a temp file after its
+        #    rename, a scratch directory on the way out of a failed start.
+        - github.com/sch0tten/hauntty/internal/osguard.Remove
+        - github.com/sch0tten/hauntty/internal/osguard.RemoveAll
+        - os.RemoveAll
+        # 5. Signalling or letting go of a process that may already have
+        #    exited. The outcome is observed where the process is waited for.
+        - (*os.Process).Kill
+        - (*os.Process).Release
+        - github.com/sch0tten/hauntty/internal/osguard.SignalGroup
+        # 6. Text for the terminal or a pipe, through an io.Writer. A failed
+        #    write to stdout has nowhere to be reported.
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (*bufio.Writer).Flush
+        - (*text/tabwriter.Writer).Flush
+        # 7. Registering a flag's completion or visibility at init. These
+        #    fail only for a flag name that does not exist, which every
+        #    invocation of the command would show.
+        - (*github.com/spf13/cobra.Command).RegisterFlagCompletionFunc
+        - (*github.com/spf13/cobra.Command).MarkFlagRequired
+        - (*github.com/spf13/pflag.FlagSet).MarkHidden
+
+  exclusions:
+    rules:
+      # A test that drops an error fails at its next assertion. Checking each
+      # fixture write and each fake daemon's reply would add lines, not
+      # safety.
+      - path: _test\.go
+        linters: [errcheck]
+
+      # Tests write fixtures with loose modes, run shell lines built from
+      # variables and convert numbers on purpose: gosec is for the program,
+      # not for the code that exercises it. Every linter other than these
+      # two runs on tests.
+      - path: _test\.go
+        linters: [gosec]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

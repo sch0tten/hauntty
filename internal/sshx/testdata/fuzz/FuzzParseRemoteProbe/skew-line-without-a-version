@@ -1,0 +1,2 @@
+go test fuzz v1
+string("  ! daemon runs \n* 33cc44dd  node01  ops@node01  seq=1  [alive]  cwd=/\n__HAUNTTY_VERSION__\nhauntty v0.12.0 (04aa066, 2026-10-20T13:10:22Z)\n")

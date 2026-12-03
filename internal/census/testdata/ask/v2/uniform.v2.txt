@@ -1,0 +1,14 @@
+# hauntty census ask v2 taken=2026-12-01T18:00:00Z machines=82 complete=false saved=- asks=6
+[u1] unread 2, not checked (say so) — agent=absent: n02/qa-n02-010 n03/qa-n03-010
+# [a1] port tcp/4444   6 of 78 read [u1]
+6 tcp/4444 nc user=root bind=any   on: n02/qa-n02-{006,019,032} n03/qa-n03-{006,019,032}
+# [a2] pkg openssl version<3.0.13-0ubuntu3.11   6 of 78 read [u1]
+6 openssl version=3.0.13-0ubuntu3.4   on: n02/qa-n02-{004,021,038} n03/qa-n03-{004,021,038}
+# [a3] ctr by image   78 of 78 read [u1]
+78 image=docker.io/library/nginx:alpine   on: n02/qa-n02-{001-009,011-040} n03/qa-n03-{001-009,011-040}
+# [a4] vm state!=running   2 of 82 domains
+2 state="shut off"   on: n02/qa-n02-template n03/qa-n03-template
+# [a5] unit state=failed   4 of 78 read [u1]
+4 data.mount state=failed   on: n02/qa-n02-{008,037} n03/qa-n03-{008,037}
+# [a6] blind   0 of 78 read [u1]
+0 blind

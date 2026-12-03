@@ -1,0 +1,50 @@
+{
+ "Id": "52dd667b0ea3",
+ "Created": "2026-12-02T22:43:36.486521101Z",
+ "Path": "sh",
+ "Args": [
+  "-c",
+  "exit 7"
+ ],
+ "State": {
+  "Status": "exited",
+  "Running": false,
+  "Paused": false,
+  "Restarting": false,
+  "OOMKilled": false,
+  "Dead": false,
+  "Pid": 0,
+  "ExitCode": 7,
+  "Error": "",
+  "StartedAt": "2026-12-02T22:43:36.585530206Z",
+  "FinishedAt": "2026-12-02T22:43:36.58516283Z"
+ },
+ "Image": "sha256:000000000000",
+ "Name": "/onfail",
+ "RestartCount": 2,
+ "HostConfig": {
+  "NetworkMode": "host",
+  "RestartPolicy": {
+   "Name": "on-failure",
+   "MaximumRetryCount": 2
+  },
+  "AutoRemove": false
+ },
+ "Config": {
+  "Image": "docker.io/library/alpine:3.20",
+  "Env": [
+   "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  ]
+ },
+ "NetworkSettings": {
+  "Networks": {
+   "host": {
+    "IPAddress": "",
+    "IPPrefixLen": 0,
+    "IPv6Gateway": "",
+    "GlobalIPv6Address": "",
+    "GlobalIPv6PrefixLen": 0
+   }
+  }
+ }
+}

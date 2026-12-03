@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "": {
+      "additionalProperties": true,
+      "properties": {
+        "agreements": {
+          "$ref": "#/$defs/agreeResult"
+        }
+      },
+      "required": [
+        "agreements"
+      ],
+      "type": "object"
+    },
+    "agreeResult": {
+      "additionalProperties": true,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/agreeVerdict"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "uncovered": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "level",
+        "read",
+        "rules",
+        "uncovered",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "agreeVerdict": {
+      "additionalProperties": true,
+      "properties": {
+        "allowed": {
+          "type": "integer"
+        },
+        "broken": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "holds": {
+          "type": "boolean"
+        },
+        "not_judged": {
+          "type": "string"
+        },
+        "not_read": {
+          "items": {
+            "$ref": "#/$defs/askNotRead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "broken",
+        "holds",
+        "query",
+        "verb"
+      ],
+      "type": "object"
+    },
+    "askLine": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "fact": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "of": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "fact",
+        "machines",
+        "of"
+      ],
+      "type": "object"
+    },
+    "askNotRead": {
+      "additionalProperties": true,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "area",
+        "machines"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/agreements-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/"
+    }
+  ],
+  "description": "One entry per rule of the operator's agreement: whether it holds on every machine read at the level, and what breaks it. Machines that were not read are in no verdict and are listed. See `hauntty inventory --contract`.",
+  "title": "hauntty agreements verdict (inventory --agree \u003cfile\u003e --json: the \"agreements\" member of the by-fact object), contract v1"
+}

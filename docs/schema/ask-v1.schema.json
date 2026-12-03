@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "askAnswer": {
+      "additionalProperties": true,
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "domains": {
+          "type": "integer"
+        },
+        "error": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "facts_on": {
+          "type": "integer"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "not_read": {
+          "items": {
+            "$ref": "#/$defs/askNotRead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "read_as": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "see": {
+          "type": "string"
+        },
+        "total": {
+          "$ref": "#/$defs/askLine"
+        },
+        "try": {
+          "type": "string"
+        },
+        "unread": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread_above": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "unread_why": {
+          "items": {
+            "$ref": "#/$defs/askNotRead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "valid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "answers",
+        "facts",
+        "facts_on",
+        "level",
+        "query",
+        "read",
+        "unread"
+      ],
+      "type": "object"
+    },
+    "askLine": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "fact": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "of": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "fact",
+        "machines",
+        "of"
+      ],
+      "type": "object"
+    },
+    "askNotRead": {
+      "additionalProperties": true,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "area",
+        "machines"
+      ],
+      "type": "object"
+    },
+    "askResult": {
+      "additionalProperties": true,
+      "properties": {
+        "asks": {
+          "items": {
+            "$ref": "#/$defs/askAnswer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "machines": {
+          "type": "integer"
+        },
+        "reach": {
+          "type": "string"
+        },
+        "saved": {
+          "type": "string"
+        },
+        "taken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "asks",
+        "complete",
+        "machines"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/ask-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/askResult"
+    }
+  ],
+  "description": "One entry per --ask query: the level it answered about, how many machines were read there, the machines that were not read (they are in no answer, in either direction), and the answer lines — full machine names, every line (the text view's folding and cap do not apply). See `hauntty inventory --contract`.",
+  "title": "hauntty census answers (inventory --ask … --json), contract v1"
+}

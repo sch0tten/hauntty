@@ -1,7 +1,14 @@
 # Binaries
 hauntty
 hauntty-linux-*
+hauntty-darwin-*
 hauntty_*
+SHA256SUMS*
+*.spdx.json
+
+# Left by the checks (make cover, make check-reproducible)
+coverage.out
+first.sha256
 
 # Sockets
 *.sock
@@ -14,7 +21,3 @@ hauntty_*
 
 # OS
 .DS_Store
-
-# Project-specific
-CLAUDE.md
-TEST_PLAN.md

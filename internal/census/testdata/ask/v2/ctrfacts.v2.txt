@@ -1,0 +1,16 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=22 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=5
+[u1] unread 1, not checked (say so) — agent=absent: hv1/vm-009
+# [a1] ctr restarts>0   3 of 19 read [u1]
+[a1.1] 1 front image=registry.test/front:2.1 restarts=1   on: hv2/vm-015
+[a1.2] 1 front image=registry.test/front:2.1 restarts=2   on: hv1/vm-003
+[a1.3] 1 front image=registry.test/front:2.1 restarts=3   on: hv2/vm-012
+# [a2] ctr ip=192.0.2.14   1 of 19 read [u1]
+1 queue image=registry.test/queue:7 ip=192.0.2.14   on: hv1/vm-008
+# [a3] ctr image=*redis* bind=any   2 of 19 read [u1]
+2 cache image=docker.io/library/redis:7 bind=any   on: hv1/vm-006 hv2/vm-014
+# [a4] count ctr.restarted>0   3 of 19 read [u1]
+3 ctr.restarted=1   on: hv1/vm-003 hv2/vm-{012,015}
+# [a5] ctr restarts>0 by image   3 of 19 read [u1]
+[a5.1] 1 image=registry.test/front:2.1 restarts=1   on: hv2/vm-015
+[a5.2] 1 image=registry.test/front:2.1 restarts=2   on: hv1/vm-003
+[a5.3] 1 image=registry.test/front:2.1 restarts=3   on: hv2/vm-012

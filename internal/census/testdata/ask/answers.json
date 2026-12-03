@@ -1,0 +1,594 @@
+{
+  "taken": "2026-12-01T09:00:00Z",
+  "saved": "/home/u/.hauntty/census/x-hv1+x-hv2+x-hv9/20261201T090000.000Z.flat",
+  "reach": "nest+agent+kernel+pkg=zlib1g+unit=logship.service",
+  "machines": 63,
+  "complete": false,
+  "asks": [
+    {
+      "handle": "a1",
+      "query": "port tcp/7070",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 6,
+      "facts_on": 6,
+      "answers": [
+        {
+          "fact": "port tcp/7070 beacon unit=telemetry.service user=nobody bind=any",
+          "count": 6,
+          "of": 58,
+          "machines": [
+            "hv1/vm-005",
+            "hv1/vm-016",
+            "hv1/vm-027",
+            "hv2/vm-038",
+            "hv2/vm-049",
+            "hv2/vm-060"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a2",
+      "query": "port user!=root ctr=",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 122,
+      "facts_on": 58,
+      "total": {
+        "fact": "port user!=root ctr=",
+        "count": 58,
+        "of": 58,
+        "machines": [
+          "hv1/vm-001",
+          "hv1/vm-002",
+          "hv1/vm-003",
+          "hv1/vm-004",
+          "hv1/vm-005",
+          "hv1/vm-006",
+          "hv1/vm-007",
+          "hv1/vm-008",
+          "hv1/vm-010",
+          "hv1/vm-011",
+          "hv1/vm-012",
+          "hv1/vm-013",
+          "hv1/vm-014",
+          "hv1/vm-015",
+          "hv1/vm-016",
+          "hv1/vm-017",
+          "hv1/vm-018",
+          "hv1/vm-019",
+          "hv1/vm-020",
+          "hv1/vm-021",
+          "hv1/vm-022",
+          "hv1/vm-023",
+          "hv1/vm-024",
+          "hv1/vm-025",
+          "hv1/vm-026",
+          "hv1/vm-027",
+          "hv1/vm-028",
+          "hv1/vm-029",
+          "hv1/vm-030",
+          "hv2/vm-031",
+          "hv2/vm-032",
+          "hv2/vm-033",
+          "hv2/vm-034",
+          "hv2/vm-035",
+          "hv2/vm-036",
+          "hv2/vm-037",
+          "hv2/vm-038",
+          "hv2/vm-039",
+          "hv2/vm-040",
+          "hv2/vm-041",
+          "hv2/vm-042",
+          "hv2/vm-043",
+          "hv2/vm-044",
+          "hv2/vm-045",
+          "hv2/vm-046",
+          "hv2/vm-047",
+          "hv2/vm-048",
+          "hv2/vm-049",
+          "hv2/vm-050",
+          "hv2/vm-051",
+          "hv2/vm-052",
+          "hv2/vm-053",
+          "hv2/vm-054",
+          "hv2/vm-056",
+          "hv2/vm-057",
+          "hv2/vm-058",
+          "hv2/vm-059",
+          "hv2/vm-060"
+        ]
+      },
+      "answers": [
+        {
+          "fact": "port tcp/53 systemd-resolve unit=systemd-resolved.service user=systemd-resolve bind=lo",
+          "count": 58,
+          "of": 58,
+          "machines": [
+            "hv1/vm-001",
+            "hv1/vm-002",
+            "hv1/vm-003",
+            "hv1/vm-004",
+            "hv1/vm-005",
+            "hv1/vm-006",
+            "hv1/vm-007",
+            "hv1/vm-008",
+            "hv1/vm-010",
+            "hv1/vm-011",
+            "hv1/vm-012",
+            "hv1/vm-013",
+            "hv1/vm-014",
+            "hv1/vm-015",
+            "hv1/vm-016",
+            "hv1/vm-017",
+            "hv1/vm-018",
+            "hv1/vm-019",
+            "hv1/vm-020",
+            "hv1/vm-021",
+            "hv1/vm-022",
+            "hv1/vm-023",
+            "hv1/vm-024",
+            "hv1/vm-025",
+            "hv1/vm-026",
+            "hv1/vm-027",
+            "hv1/vm-028",
+            "hv1/vm-029",
+            "hv1/vm-030",
+            "hv2/vm-031",
+            "hv2/vm-032",
+            "hv2/vm-033",
+            "hv2/vm-034",
+            "hv2/vm-035",
+            "hv2/vm-036",
+            "hv2/vm-037",
+            "hv2/vm-038",
+            "hv2/vm-039",
+            "hv2/vm-040",
+            "hv2/vm-041",
+            "hv2/vm-042",
+            "hv2/vm-043",
+            "hv2/vm-044",
+            "hv2/vm-045",
+            "hv2/vm-046",
+            "hv2/vm-047",
+            "hv2/vm-048",
+            "hv2/vm-049",
+            "hv2/vm-050",
+            "hv2/vm-051",
+            "hv2/vm-052",
+            "hv2/vm-053",
+            "hv2/vm-054",
+            "hv2/vm-056",
+            "hv2/vm-057",
+            "hv2/vm-058",
+            "hv2/vm-059",
+            "hv2/vm-060"
+          ]
+        },
+        {
+          "fact": "port tcp/9200 statsd unit=statsd.service user=stats bind=any",
+          "count": 58,
+          "of": 58,
+          "machines": [
+            "hv1/vm-001",
+            "hv1/vm-002",
+            "hv1/vm-003",
+            "hv1/vm-004",
+            "hv1/vm-005",
+            "hv1/vm-006",
+            "hv1/vm-007",
+            "hv1/vm-008",
+            "hv1/vm-010",
+            "hv1/vm-011",
+            "hv1/vm-012",
+            "hv1/vm-013",
+            "hv1/vm-014",
+            "hv1/vm-015",
+            "hv1/vm-016",
+            "hv1/vm-017",
+            "hv1/vm-018",
+            "hv1/vm-019",
+            "hv1/vm-020",
+            "hv1/vm-021",
+            "hv1/vm-022",
+            "hv1/vm-023",
+            "hv1/vm-024",
+            "hv1/vm-025",
+            "hv1/vm-026",
+            "hv1/vm-027",
+            "hv1/vm-028",
+            "hv1/vm-029",
+            "hv1/vm-030",
+            "hv2/vm-031",
+            "hv2/vm-032",
+            "hv2/vm-033",
+            "hv2/vm-034",
+            "hv2/vm-035",
+            "hv2/vm-036",
+            "hv2/vm-037",
+            "hv2/vm-038",
+            "hv2/vm-039",
+            "hv2/vm-040",
+            "hv2/vm-041",
+            "hv2/vm-042",
+            "hv2/vm-043",
+            "hv2/vm-044",
+            "hv2/vm-045",
+            "hv2/vm-046",
+            "hv2/vm-047",
+            "hv2/vm-048",
+            "hv2/vm-049",
+            "hv2/vm-050",
+            "hv2/vm-051",
+            "hv2/vm-052",
+            "hv2/vm-053",
+            "hv2/vm-054",
+            "hv2/vm-056",
+            "hv2/vm-057",
+            "hv2/vm-058",
+            "hv2/vm-059",
+            "hv2/vm-060"
+          ]
+        },
+        {
+          "fact": "port tcp/7070 beacon unit=telemetry.service user=nobody bind=any",
+          "count": 6,
+          "of": 58,
+          "machines": [
+            "hv1/vm-005",
+            "hv1/vm-016",
+            "hv1/vm-027",
+            "hv2/vm-038",
+            "hv2/vm-049",
+            "hv2/vm-060"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a3",
+      "query": "count ctr\u003e=3",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 5,
+      "facts_on": 5,
+      "answers": [
+        {
+          "fact": "count ctr=4",
+          "count": 5,
+          "of": 58,
+          "machines": [
+            "hv1/vm-012",
+            "hv1/vm-024",
+            "hv2/vm-036",
+            "hv2/vm-048",
+            "hv2/vm-060"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a4",
+      "query": "not port tcp/22",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 2,
+      "facts_on": 2,
+      "answers": [
+        {
+          "fact": "not port tcp/22",
+          "count": 2,
+          "of": 58,
+          "machines": [
+            "hv1/vm-008",
+            "hv2/vm-046"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a5",
+      "query": "pkg zlib1g version\u003c1:1.3.dfsg+really1.3.1-1",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 5,
+      "facts_on": 5,
+      "answers": [
+        {
+          "fact": "pkg zlib1g version=1:1.3.dfsg-3.1 mgr=dpkg",
+          "count": 5,
+          "of": 58,
+          "machines": [
+            "hv1/vm-006",
+            "hv1/vm-019",
+            "hv2/vm-032",
+            "hv2/vm-045",
+            "hv2/vm-058"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a6",
+      "query": "ctr by image",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 44,
+      "facts_on": 29,
+      "answers": [
+        {
+          "fact": "ctr image=registry.test/front:2.1 scope=podman/system name=front state=running facts=19",
+          "count": 19,
+          "of": 58,
+          "facts": 19,
+          "machines": [
+            "hv1/vm-003",
+            "hv1/vm-006",
+            "hv1/vm-012",
+            "hv1/vm-015",
+            "hv1/vm-018",
+            "hv1/vm-021",
+            "hv1/vm-024",
+            "hv1/vm-027",
+            "hv1/vm-030",
+            "hv2/vm-033",
+            "hv2/vm-036",
+            "hv2/vm-039",
+            "hv2/vm-042",
+            "hv2/vm-045",
+            "hv2/vm-048",
+            "hv2/vm-051",
+            "hv2/vm-054",
+            "hv2/vm-057",
+            "hv2/vm-060"
+          ]
+        },
+        {
+          "fact": "ctr image=registry.test/queue:7 scope=podman/user:appsvc name=queue state=running ports=0.0.0.0:5672-\u003e5672/tcp facts=15",
+          "count": 15,
+          "of": 58,
+          "facts": 15,
+          "machines": [
+            "hv1/vm-004",
+            "hv1/vm-008",
+            "hv1/vm-012",
+            "hv1/vm-016",
+            "hv1/vm-020",
+            "hv1/vm-024",
+            "hv1/vm-028",
+            "hv2/vm-032",
+            "hv2/vm-036",
+            "hv2/vm-040",
+            "hv2/vm-044",
+            "hv2/vm-048",
+            "hv2/vm-052",
+            "hv2/vm-056",
+            "hv2/vm-060"
+          ]
+        },
+        {
+          "fact": "ctr image=registry.test/cache:5 scope=docker/system name=cache state=running facts=5",
+          "count": 5,
+          "of": 58,
+          "facts": 5,
+          "machines": [
+            "hv1/vm-012",
+            "hv1/vm-024",
+            "hv2/vm-036",
+            "hv2/vm-048",
+            "hv2/vm-060"
+          ]
+        },
+        {
+          "fact": "ctr image=registry.test/worker:1.0.3 scope=docker/system name=worker state=running facts=5",
+          "count": 5,
+          "of": 58,
+          "facts": 5,
+          "machines": [
+            "hv1/vm-012",
+            "hv1/vm-024",
+            "hv2/vm-036",
+            "hv2/vm-048",
+            "hv2/vm-060"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a7",
+      "query": "unit state=failed by name",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 3,
+      "facts_on": 3,
+      "answers": [
+        {
+          "fact": "unit name=scratch.mount scope=system state=failed enabled=generated desc=/scratch facts=3",
+          "count": 3,
+          "of": 58,
+          "facts": 3,
+          "machines": [
+            "hv1/vm-007",
+            "hv1/vm-024",
+            "hv2/vm-041"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a8",
+      "query": "vm state!=running",
+      "level": "guests",
+      "read": 62,
+      "unread": [],
+      "unread_above": [
+        "hv9"
+      ],
+      "domains": 62,
+      "facts": 2,
+      "facts_on": 2,
+      "answers": [
+        {
+          "fact": "vm state=\"shut off\"",
+          "count": 2,
+          "of": 62,
+          "machines": [
+            "hv1/spare-hv1",
+            "hv2/spare-hv2"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a9",
+      "query": "unit logship.service state!=active",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 2,
+      "facts_on": 2,
+      "answers": [
+        {
+          "fact": "unit system logship.service state=inactive enabled=disabled desc=\"Log shipper\"",
+          "count": 2,
+          "of": 58,
+          "machines": [
+            "hv1/vm-010",
+            "hv2/vm-039"
+          ]
+        }
+      ]
+    },
+    {
+      "handle": "a10",
+      "query": "port tcp/9999",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 0,
+      "facts_on": 0,
+      "answers": [
+        {
+          "fact": "port tcp/9999",
+          "count": 0,
+          "of": 58,
+          "machines": []
+        }
+      ]
+    },
+    {
+      "handle": "a11",
+      "query": "unit cron.service",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 0,
+      "facts_on": 0,
+      "answers": [
+        {
+          "fact": "unit cron.service",
+          "count": 0,
+          "of": 58,
+          "machines": []
+        }
+      ],
+      "notes": [
+        "cron.service was not asked with --unit: the census lists a unit only while it runs (and is not part of the base system) or has failed — a machine without a line is not known to have it inactive or absent. For that, take the census with --unit cron.service"
+      ]
+    },
+    {
+      "handle": "a12",
+      "query": "blind",
+      "level": "guests",
+      "read": 58,
+      "unread": [
+        "hv1/vm-009",
+        "hv2/vm-055"
+      ],
+      "unread_above": [
+        "hv9"
+      ],
+      "facts": 2,
+      "facts_on": 2,
+      "answers": [
+        {
+          "fact": "blind contents not censused — agent not answering",
+          "count": 2,
+          "of": 60,
+          "machines": [
+            "hv1/vm-009",
+            "hv2/vm-055"
+          ]
+        }
+      ]
+    }
+  ]
+}

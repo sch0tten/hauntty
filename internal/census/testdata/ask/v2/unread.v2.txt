@@ -1,0 +1,16 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=4
+[u1] unread 4, not checked (say so) — agent=absent: hv1/vm-009 hv2/vm-055; agent=no-exec: hv1/vm-014 hv2/vm-041
+# [a1] ctr by image   29 of 56 read [u1]
+[a1.1] 5 image=registry.test/cache:5,registry.test/front:2.1,registry.test/queue:7,registry.test/worker:1.0.3   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a1.2] 10 image=registry.test/queue:7   on: hv1/vm-{004,008,016,020,028} hv2/vm-{032,040,044,052,056}
+[a1.3] 14 image=registry.test/front:2.1   on: hv1/vm-{003,006,015,018,021,027,030} hv2/vm-{033,039,042,045,051,054,057}
+# [a2] ctr os=alpine*   27 of 54 read [u1]
+[a2.1] 3 cache image=registry.test/cache:5 os=alpine-3.20   on: hv1/vm-024 hv2/vm-{048,060}
+[a2.2] 3 worker image=registry.test/worker:1.0.3 os=alpine-3.20   on: hv1/vm-024 hv2/vm-{048,060}
+[a2.3] 13 queue image=registry.test/queue:7 os=alpine-3.20   on: hv1/vm-{004,008,016,020,024,028} hv2/vm-{032,040,044,048,052,056,060}
+[a2.4] 17 front image=registry.test/front:2.1 os=alpine-3.20   on: hv1/vm-{003,006,015,018,021,024,027,030} hv2/vm-{033,039,042,045,048,051,054,057,060}
+unread (containers/os): 2   hv1/vm-012 hv2/vm-036   (read, but not their containers/os: not checked, say so)
+# [a3] count ctr>=2   5 of 56 read [u1]
+5 ctr=4   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+# [a4] blind   2 of 56 read [u1]
+2 containers/os probe failed   on: hv1/vm-012 hv2/vm-036

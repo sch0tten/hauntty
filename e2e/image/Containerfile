@@ -1,0 +1,25 @@
+# One image for every container of the e2e estate: the nodes (sshd + the
+# generated facts) and the client (ssh + the hauntty binary under test).
+#
+# hauntty is NOT in this image. The client gets the binary copied in at run
+# time, and the nodes get it the way real hosts do: `hauntty connect` deploys
+# it over ssh.
+FROM docker.io/library/debian:12-slim
+
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bash openssh-server openssh-client procps iproute2 socat sudo tini \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -f /etc/ssh/ssh_host_* \
+ && mkdir -p /run/sshd /e2e \
+ && useradd --create-home --shell /bin/bash --uid 1000 ops \
+ && usermod --password '*' ops \
+ && useradd --system --uid 990 --shell /usr/sbin/nologin svc
+
+COPY entrypoint.sh /usr/local/sbin/e2e-entrypoint
+RUN chmod 0755 /usr/local/sbin/e2e-entrypoint
+
+# tini is PID 1 so orphans are reaped: the ssh forwarders `connect` leaves in
+# the client, and the daemons it starts under nohup on the nodes.
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/sbin/e2e-entrypoint"]
+CMD ["node"]

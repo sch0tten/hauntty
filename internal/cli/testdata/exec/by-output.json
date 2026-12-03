@@ -1,0 +1,601 @@
+{
+  "results": [
+    {
+      "target": "hv1/vm-001",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-002",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-003",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-004",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-005",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-006",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-007",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-008",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-009",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-010",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-011",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-012",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-013",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-014",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv1/vm-015",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-016",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-017",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-018",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-019",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-020",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-021",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-022",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-023",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-024",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-025",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-026",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-027",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-028",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-029",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-030",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled"
+    },
+    {
+      "target": "hv2/vm-031",
+      "via": "guest-agent",
+      "rc": 1,
+      "stdout_lines": 0,
+      "stderr_lines": 2,
+      "stderr": [
+        "Failed to disable unit: Unit logship.service does not exist.",
+        "second line"
+      ]
+    },
+    {
+      "target": "hv2/vm-032",
+      "via": "guest-agent",
+      "rc": 0,
+      "stdout_lines": 2,
+      "stderr_lines": 0,
+      "stdout": [
+        "active",
+        "enabled"
+      ],
+      "stdout_text": "active\nenabled"
+    },
+    {
+      "target": "hv1",
+      "via": "session",
+      "sid": "aaaa1111",
+      "session_name": "x-hv1",
+      "seq": 7,
+      "rc": 0,
+      "stdout_lines": 140,
+      "stderr_lines": 0,
+      "stdout": [
+        "line 01 of the journal",
+        "line 02 of the journal",
+        "line 03 of the journal",
+        "line 04 of the journal",
+        "line 05 of the journal",
+        "line 06 of the journal",
+        "line 07 of the journal",
+        "line 08 of the journal",
+        "line 09 of the journal",
+        "line 10 of the journal",
+        "line 11 of the journal",
+        "line 12 of the journal",
+        "line 13 of the journal",
+        "line 14 of the journal",
+        "line 15 of the journal",
+        "line 16 of the journal",
+        "line 17 of the journal",
+        "line 18 of the journal",
+        "line 19 of the journal",
+        "line 20 of the journal",
+        "line 21 of the journal",
+        "line 22 of the journal",
+        "line 23 of the journal",
+        "line 24 of the journal",
+        "line 25 of the journal",
+        "line 26 of the journal",
+        "line 27 of the journal",
+        "line 28 of the journal",
+        "line 29 of the journal",
+        "line 30 of the journal",
+        "line 31 of the journal",
+        "line 32 of the journal",
+        "line 33 of the journal",
+        "line 34 of the journal",
+        "line 35 of the journal",
+        "line 36 of the journal",
+        "line 37 of the journal",
+        "line 38 of the journal",
+        "line 39 of the journal",
+        "line 40 of the journal"
+      ],
+      "stdout_text": "line 01 of the journal\nline 02 of the journal\nline 03 of the journal\nline 04 of the journal\nline 05 of the journal\nline 06 of the journal\nline 07 of the journal\nline 08 of the journal\nline 09 of the journal\nline 10 of the journal\nline 11 of the journal\nline 12 of the journal\nline 13 of the journal\nline 14 of the journal\nline 15 of the journal\nline 16 of the journal\nline 17 of the journal\nline 18 of the journal\nline 19 of the journal\nline 20 of the journal\nline 21 of the journal\nline 22 of the journal\nline 23 of the journal\nline 24 of the journal\nline 25 of the journal\nline 26 of the journal\nline 27 of the journal\nline 28 of the journal\nline 29 of the journal\nline 30 of the journal\nline 31 of the journal\nline 32 of the journal\nline 33 of the journal\nline 34 of the journal\nline 35 of the journal\nline 36 of the journal\nline 37 of the journal\nline 38 of the journal\nline 39 of the journal\nline 40 of the journal",
+      "stdout_truncated": 100,
+      "stdout_ref": "hauntty read -s x-hv1 --seq 7 --stream stdout"
+    },
+    {
+      "target": "hv2/vm-033",
+      "via": "guest-agent",
+      "stdout_lines": 0,
+      "stderr_lines": 0,
+      "error_code": "guest_exec_failed",
+      "error": "guest-exec: agent\n  timed out after 30s"
+    }
+  ],
+  "groups": [
+    {
+      "error_code": "guest_exec_failed",
+      "error": "guest-exec: agent\n  timed out after 30s",
+      "stdout": [],
+      "stdout_text": "",
+      "stdout_lines": 0,
+      "count": 1,
+      "machines": [
+        "hv2/vm-033"
+      ]
+    },
+    {
+      "rc": 1,
+      "stdout": [],
+      "stdout_text": "",
+      "stdout_lines": 0,
+      "stderr": "Failed to disable unit: Unit logship.service does not exist.",
+      "count": 1,
+      "machines": [
+        "hv2/vm-031"
+      ]
+    },
+    {
+      "rc": 0,
+      "stdout": [
+        "inactive",
+        "disabled"
+      ],
+      "stdout_text": "inactive\ndisabled",
+      "stdout_lines": 2,
+      "count": 30,
+      "machines": [
+        "hv1/vm-001",
+        "hv1/vm-002",
+        "hv1/vm-003",
+        "hv1/vm-004",
+        "hv1/vm-005",
+        "hv1/vm-006",
+        "hv1/vm-007",
+        "hv1/vm-008",
+        "hv1/vm-009",
+        "hv1/vm-010",
+        "hv1/vm-011",
+        "hv1/vm-012",
+        "hv1/vm-013",
+        "hv1/vm-014",
+        "hv1/vm-015",
+        "hv2/vm-016",
+        "hv2/vm-017",
+        "hv2/vm-018",
+        "hv2/vm-019",
+        "hv2/vm-020",
+        "hv2/vm-021",
+        "hv2/vm-022",
+        "hv2/vm-023",
+        "hv2/vm-024",
+        "hv2/vm-025",
+        "hv2/vm-026",
+        "hv2/vm-027",
+        "hv2/vm-028",
+        "hv2/vm-029",
+        "hv2/vm-030"
+      ]
+    },
+    {
+      "rc": 0,
+      "stdout": [
+        "active",
+        "enabled"
+      ],
+      "stdout_text": "active\nenabled",
+      "stdout_lines": 2,
+      "count": 1,
+      "machines": [
+        "hv2/vm-032"
+      ]
+    },
+    {
+      "rc": 0,
+      "stdout": [
+        "line 01 of the journal",
+        "line 02 of the journal",
+        "line 03 of the journal",
+        "line 04 of the journal",
+        "line 05 of the journal",
+        "line 06 of the journal",
+        "line 07 of the journal",
+        "line 08 of the journal",
+        "line 09 of the journal",
+        "line 10 of the journal",
+        "line 11 of the journal",
+        "line 12 of the journal",
+        "line 13 of the journal",
+        "line 14 of the journal",
+        "line 15 of the journal",
+        "line 16 of the journal",
+        "line 17 of the journal",
+        "line 18 of the journal",
+        "line 19 of the journal",
+        "line 20 of the journal",
+        "line 21 of the journal",
+        "line 22 of the journal",
+        "line 23 of the journal",
+        "line 24 of the journal",
+        "line 25 of the journal",
+        "line 26 of the journal",
+        "line 27 of the journal",
+        "line 28 of the journal",
+        "line 29 of the journal",
+        "line 30 of the journal",
+        "line 31 of the journal",
+        "line 32 of the journal",
+        "line 33 of the journal",
+        "line 34 of the journal",
+        "line 35 of the journal",
+        "line 36 of the journal",
+        "line 37 of the journal",
+        "line 38 of the journal",
+        "line 39 of the journal",
+        "line 40 of the journal"
+      ],
+      "stdout_text": "line 01 of the journal\nline 02 of the journal\nline 03 of the journal\nline 04 of the journal\nline 05 of the journal\nline 06 of the journal\nline 07 of the journal\nline 08 of the journal\nline 09 of the journal\nline 10 of the journal\nline 11 of the journal\nline 12 of the journal\nline 13 of the journal\nline 14 of the journal\nline 15 of the journal\nline 16 of the journal\nline 17 of the journal\nline 18 of the journal\nline 19 of the journal\nline 20 of the journal\nline 21 of the journal\nline 22 of the journal\nline 23 of the journal\nline 24 of the journal\nline 25 of the journal\nline 26 of the journal\nline 27 of the journal\nline 28 of the journal\nline 29 of the journal\nline 30 of the journal\nline 31 of the journal\nline 32 of the journal\nline 33 of the journal\nline 34 of the journal\nline 35 of the journal\nline 36 of the journal\nline 37 of the journal\nline 38 of the journal\nline 39 of the journal\nline 40 of the journal",
+      "stdout_lines": 140,
+      "stdout_ref": "hauntty read -s x-hv1 --seq 7 --stream stdout",
+      "count": 1,
+      "machines": [
+        "hv1"
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "target": "hv1/vm-040",
+      "reason": "guest-exec is disabled in the guest"
+    },
+    {
+      "target": "hv2/vm-041",
+      "reason": "no qemu-guest-agent answering"
+    },
+    {
+      "target": "hv2/vm-042",
+      "reason": "no qemu-guest-agent answering"
+    }
+  ],
+  "summary": {
+    "targets": 34,
+    "ok": 32,
+    "failed": 2,
+    "skipped": 3
+  }
+}

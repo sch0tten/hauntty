@@ -1,0 +1,1005 @@
+{
+  "taken": "2026-12-01T18:00:00Z",
+  "saved": "/home/u/.hauntty/census/x-node02+x-node03+x-gone/20261201T180000.000Z.flat",
+  "reach": "nest+agent+match=lab-*+health+kernel+pkg=ghost,openssl+unit=ghost.service,metrics-agent.service",
+  "machines": 13,
+  "complete": false,
+  "read": 9,
+  "unread": 4,
+  "facts": 122,
+  "levels": [
+    {
+      "depth": 0,
+      "level": "hosts",
+      "read": 2,
+      "unread": 1,
+      "facts": [
+        {
+          "count": 1,
+          "fact": "blind containers/docker-system not readable — docker.sock: permission denied",
+          "blind": true,
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "fact": "blind session_not_found: no session named x-gone",
+          "blind": true,
+          "on": [
+            "x-gone"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "machine complete=false",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "machine complete=true",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "machine kerr\u003e0",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "machine kring=wrapped",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "machine vms_filtered=7",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "count ctr.k8s=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "count ctr.restarted=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "count ctr.system=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "count ctr.user=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "count ctr=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "count unit.failed=0",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "count unit.failed=1",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "count vm=2",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "count vm=8",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=load-high",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=mem-low",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=ok",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=psi-cpu",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=psi-io",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "health flags=swap-used",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:01:00.0 \"Example GPU 96G\" placement=host driver=nvidia flags=gpu-throttled,gpu-hot,gpu-power-max,gpu-clock-low,gpu-link-degraded",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:41:00.0 \"Example GPU 96G\" placement=host+mig driver=nvidia flags=gpu-capped",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:81:00.0 \"Example GPU 96G\" placement=vm:app01 driver=vfio-pci telemetry=in-guest",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:c1:00.0 vendor=10de device=1eb8 placement=unbound driver=vfio-pci reserved_for=cvm-a,cvm-b telemetry=unavailable flags=ok",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:c4:00.0 vendor=1a03 device=2000 placement=host driver=ast telemetry=unsupported flags=ok",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu 0000:e1:00.0 \"Example GPU 96G\" placement=vgpu driver=nvidia vgpu=qa-n02-001,- flags=ok",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu-mig 0000:41:00.0/0 profile=1g.24gb",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "gpu-mig 0000:41:00.0/1 profile=1g.24gb",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "ctr podman/system 0123456789ab-infra image=localhost/podman-pause:5.0 state=running infra=1 restarts=0 restart=no net=podman",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "ctr podman/system redis image=docker.io/library/redis:7 state=running ports=0.0.0.0:6379-\u003e6379/tcp os=debian-12 pkg=dpkg restarts=0 restart=always net=podman",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "ctr podman/user notes image=docker.io/library/nginx:1.27 state=exited restarts\u003e0 restart=on-failure exit=1 net=pasta",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "ctr podman/user:alice \"web app\" image=ghcr.io/x/web:1 state=running os=unknown restarts\u003e0 restart=always net=backnet,frontnet",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "port tcp/* qemu-system-x86 vm=* user=libvirt-qemu origin=unit bind=lo",
+          "on": [
+            "node02"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "port tcp/* qemu-system-x86 vm=* user=root bind=lo",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "port tcp/22 sshd unit=ssh.service user=root bind=any",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "port tcp/6379 conmon unit=redis.service user=redis ctr=redis bind=any",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "unit system ghost.service state=absent",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "unit system metrics-agent.service state=inactive enabled=disabled desc=\"Metrics agent\"",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "unit system redis.service state=running enabled=enabled desc=\"Redis = cache\"",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "unit user:alice sync.service state=failed desc=\"Nightly sync\"",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "pkg ghost mgr=dpkg status=absent",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "pkg openssl mgr=rpm status=unsupported ctr=\"web app\" scope=podman/user owner=alice",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "pkg openssl version=3.0.13-0ubuntu3 mgr=dpkg",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "pkg openssl version=3.0.15-1~deb12u1 mgr=dpkg ctr=redis scope=podman/system",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "kerr \"NVRM: Xid (PCI:\u003cpci\u003e): \u003cn\u003e, GPU has fallen off the bus\" count=1 prio=crit injected=1",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 1,
+          "fact": "kerr \"nvme nvme\u003cn\u003e: I/O \u003cn\u003e QID \u003cn\u003e timeout, aborting\" count=3800 prio=err",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine init=systemd"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine kernel=6.8.0-88-generic"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine os=ubuntu-24.04"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine pkg=dpkg"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine root=false"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine sudo=ok"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "machine via=staged-binary"
+        },
+        {
+          "count": 2,
+          "of": 2,
+          "fact": "count vm\u003e0"
+        }
+      ]
+    },
+    {
+      "depth": 1,
+      "level": "guests",
+      "read": 7,
+      "unread": 3,
+      "domains": 12,
+      "facts": [
+        {
+          "count": 1,
+          "fact": "blind contents not censused — agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)",
+          "blind": true,
+          "on": [
+            "node02/rhel9"
+          ]
+        },
+        {
+          "count": 1,
+          "fact": "blind contents not censused — agent not answering",
+          "blind": true,
+          "on": [
+            "node02/dark"
+          ]
+        },
+        {
+          "count": 1,
+          "fact": "blind contents not censused — agent not connected",
+          "blind": true,
+          "on": [
+            "node03/lab-dark"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "machine init=openrc",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "machine kernel=6.6.58-0-virt",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 5,
+          "fact": "machine kerr\u003e0",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "machine os=alpine-3.20.3",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "machine pkg=apk",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr.k8s\u003e0",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr.restarted=0",
+          "on": [
+            "node02/app01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr.restarted\u003e0",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr.user\u003e0",
+          "on": [
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr=0",
+          "on": [
+            "node02/app01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count ctr=2",
+          "on": [
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "count unit.failed=1",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "health flags=mem-low",
+          "on": [
+            "node02/qa-n02-004"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "gpu 0000:07:00.0 vendor=10de device=2bb5 driver=none telemetry=unavailable flags=ok",
+          "on": [
+            "node02/app01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 12,
+          "fact": "vm agent=no-exec",
+          "on": [
+            "node02/rhel9"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 12,
+          "fact": "vm cur_mib=4096",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 12,
+          "fact": "vm mem_mib=32768",
+          "on": [
+            "node02/cvm-a"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 12,
+          "fact": "vm vcpu=8",
+          "on": [
+            "node02/cvm-a"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "ctr containerd/k8s qdrant image=qdrant/qdrant:v1.12 state=running ns=vec pod=qdrant-0 os=alpine-3.20 pkg=apk restarts\u003e0 restart=always",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "ctr podman/user:mlsvc notebook image=quay.io/jupyter/base-notebook:latest state=running ports=0.0.0.0:8888-\u003e8888/tcp",
+          "on": [
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "svc k8s vec/qdrant type=NodePort ports=30633-\u003e6333/tcp,6334/tcp ext=192.0.2.10",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "port tcp/4444 nc unit=metrics-agent.service user=root origin=unit bind=any",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "port tcp/6443 k3s-server unit=k3s.service user=k3s bind=any",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "port tcp/8888 rootlessport unit=podman-1219.scope user=mlsvc origin=user-unit ctr=notebook owner=mlsvc bind=any",
+          "on": [
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "unit system data.mount state=failed enabled=generated desc=/data",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 7,
+          "fact": "unit system k3s.service state=running enabled=enabled desc=\"Lightweight Kubernetes\"",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 5,
+          "fact": "pkg openssl version=3.0.13-0ubuntu3.4 mgr=dpkg",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 6,
+          "fact": "pkg openssl version=3.3.2-r0 mgr=apk ctr=qdrant scope=containerd/k8s ns=vec pod=qdrant-0",
+          "on": [
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 5,
+          "fact": "kerr \"EXT4-fs error (device vdb\u003cn\u003e): ext\u003cn\u003e_find_entry:\u003cn\u003e\" count=7 prio=err",
+          "on": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 7,
+          "fact": "machine tier=guest-binary",
+          "on": [
+            "node02/qa-n02-002",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 7,
+          "fact": "count ctr.system=0",
+          "on": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 7,
+          "fact": "health flags=steal-high",
+          "on": [
+            "node02/app01",
+            "node02/qa-n02-004"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm agent=absent",
+          "on": [
+            "node02/dark",
+            "node03/lab-dark"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm mem_mib=2048",
+          "on": [
+            "node02/dark",
+            "node03/lab-old"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm mem_mib=8192",
+          "on": [
+            "node02/rhel9",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm nested=no",
+          "on": [
+            "node02/dark",
+            "node03/lab-dark"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm state=\"shut off\"",
+          "on": [
+            "node02/cvm-a",
+            "node03/lab-old"
+          ]
+        },
+        {
+          "count": 2,
+          "of": 12,
+          "fact": "vm vcpu=4",
+          "on": [
+            "node02/rhel9",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 4,
+          "of": 5,
+          "fact": "machine kerr=0",
+          "except": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 4,
+          "of": 7,
+          "fact": "health flags=ok",
+          "except": [
+            "node02/app01",
+            "node02/qa-n02-004",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 4,
+          "of": 5,
+          "fact": "pkg openssl version=3.0.13-0ubuntu3.11 mgr=dpkg",
+          "except": [
+            "node02/qa-n02-003"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "machine init=systemd",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "machine kernel=6.8.0-88-generic",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "machine os=ubuntu-24.04",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "machine pkg=dpkg",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "machine tier=shell-probe",
+          "except": [
+            "node02/qa-n02-002",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "count ctr=1",
+          "except": [
+            "node02/app01",
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 12,
+          "fact": "vm mem_mib=4096",
+          "on": [
+            "node02/qa-n02-001",
+            "node02/qa-n02-002",
+            "node02/qa-n02-003",
+            "node02/qa-n02-004",
+            "node02/qa-n02-005"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "ctr podman/system web1 image=docker.io/library/nginx:alpine state=running ports=*(5)",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "port tcp/22 sshd unit=ssh.service user=root bind=any",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "port tcp/53 systemd-resolve unit=systemd-resolved.service user=systemd-resolve bind=lo",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "port tcp/9100 node_exporter unit=node-exporter.service user=prometheus bind=addr",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "unit system metrics-agent.service state=active enabled=enabled desc=\"Metrics agent\"",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 5,
+          "of": 7,
+          "fact": "unit system node-exporter.service state=running enabled=enabled desc=\"Node exporter\"",
+          "except": [
+            "node02/app01",
+            "node03/db01"
+          ]
+        },
+        {
+          "count": 7,
+          "of": 7,
+          "fact": "machine complete=true"
+        },
+        {
+          "count": 7,
+          "of": 7,
+          "fact": "machine root=true"
+        },
+        {
+          "count": 7,
+          "of": 7,
+          "fact": "machine sudo=ok"
+        },
+        {
+          "count": 7,
+          "of": 7,
+          "fact": "machine via=guest-agent"
+        },
+        {
+          "count": 7,
+          "of": 7,
+          "fact": "count vm=0"
+        },
+        {
+          "count": 7,
+          "of": 12,
+          "fact": "vm agent=ok",
+          "except": [
+            "node02/cvm-a",
+            "node02/dark",
+            "node02/rhel9",
+            "node03/lab-dark",
+            "node03/lab-old"
+          ]
+        },
+        {
+          "count": 7,
+          "of": 12,
+          "fact": "vm vcpu=2",
+          "except": [
+            "node02/app01",
+            "node02/cvm-a",
+            "node02/rhel9",
+            "node03/db01",
+            "node03/lab-dark"
+          ]
+        },
+        {
+          "count": 8,
+          "of": 12,
+          "fact": "vm nested=guest-agent",
+          "except": [
+            "node02/cvm-a",
+            "node02/dark",
+            "node03/lab-dark",
+            "node03/lab-old"
+          ]
+        },
+        {
+          "count": 10,
+          "of": 12,
+          "fact": "vm state=running",
+          "except": [
+            "node02/cvm-a",
+            "node03/lab-old"
+          ]
+        }
+      ]
+    }
+  ]
+}

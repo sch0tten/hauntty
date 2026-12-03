@@ -1,0 +1,11 @@
+# hauntty census ask v1 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=2
+# [a1] ctr state!=running   level=guests read=56 unread=4   total=18 on 18
+18/56 ctr state!=running   on: hv1/vm-{003,012,016,018,020,024,028,030} hv2/vm-{032,036,040,042,044,048,052,054,057,060}
+# the same machines, by what each one's line says (a machine can be on several lines):
+[a1.1] 17/56 ctr podman/system migrate image=registry.test/migrate:3 state=exited   on: hv1/vm-{003,012,016,018,020,024,028,030} hv2/vm-{032,036,040,042,044,048,052,054,057}
+[a1.2]  1/56 ctr docker/system worker-2 image=registry.test/worker:1.0.3 state=exited   on: hv2/vm-060
+[a1.u] unread: 4   hv1/vm-{009,014} hv2/vm-{041,055}   (not checked: say so)
+# [a2] ctr by state   level=guests read=56 unread=4   total=62 on 29
+[a2.1] 29/56 ctr state=running scope=*(3) facts=44   on: hv1/vm-{003,004,006,008,012,015,016,018,020,021,024,027,028,030} hv2/vm-{032,033,036,039,040,042,044,045,048,051,052,054,056,057,060}
+[a2.2] 18/56 ctr state=exited scope=*(2) facts=18   on: hv1/vm-{003,012,016,018,020,024,028,030} hv2/vm-{032,036,040,042,044,048,052,054,057,060}
+[a2.u] unread: 4   hv1/vm-{009,014} hv2/vm-{041,055}   (not checked: say so)

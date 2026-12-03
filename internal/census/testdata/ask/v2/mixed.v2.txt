@@ -1,0 +1,41 @@
+# hauntty census ask v2 taken=2026-12-01T09:00:00Z machines=62 complete=false saved=- reach=nest+agent+kernel+pkg=zlib1g+unit=logship.service asks=6
+[u1] unread 2, not checked (say so) — agent=absent: hv1/vm-009 hv2/vm-055
+# [a1] ctr state!=running   8 of 58 read [u1]
+8 migrate image=registry.test/migrate:3 state=exited   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+# [a2] ctr by state   32 of 58 read [u1]
+[a2.1] 8 state=exited   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+[a2.2] 29 state=running   on: hv1/vm-{003,004,006,008,012,015,016,018,020,021,024,027,028,030} hv2/vm-{032,033,036,039,040,042,044,045,048,051,052,054,056,057,060}
+# [a3] port tcp/* port!=tcp/53 by port   58 of 58 read [u1]
+[a3.1] 1 port=tcp/8003   on: hv1/vm-003
+[a3.2] 1 port=tcp/8006   on: hv1/vm-006
+[a3.3] 1 port=tcp/8012   on: hv1/vm-012
+[a3.4] 1 port=tcp/8015   on: hv1/vm-015
+[a3.5] 1 port=tcp/8018   on: hv1/vm-018
+[a3.6] 1 port=tcp/8021   on: hv1/vm-021
+[a3.7] 1 port=tcp/8024   on: hv1/vm-024
+[a3.8] 1 port=tcp/8027   on: hv1/vm-027
+[a3.9] 1 port=tcp/8030   on: hv1/vm-030
+[a3.10] 1 port=tcp/8033   on: hv2/vm-033
+[a3.11] 1 port=tcp/8036   on: hv2/vm-036
+[a3.12] 1 port=tcp/8039   on: hv2/vm-039
+[a3.13] 1 port=tcp/8042   on: hv2/vm-042
+[a3.14] 1 port=tcp/8045   on: hv2/vm-045
+[a3.15] 1 port=tcp/8048   on: hv2/vm-048
+[a3.16] 1 port=tcp/8051   on: hv2/vm-051
+[a3.17] 1 port=tcp/8054   on: hv2/vm-054
+[a3.18] 1 port=tcp/8057   on: hv2/vm-057
+[a3.19] 1 port=tcp/8060   on: hv2/vm-060
+[a3.20] 6 port=tcp/7070   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
+[a3.21] 15 port=tcp/5672   on: hv1/vm-{004,008,012,016,020,024,028} hv2/vm-{032,036,040,044,048,052,056,060}
+[a3.22] 56 port=tcp/22   on: hv1/vm-{001-007,010-030} hv2/vm-{031-045,047-054,056-060}
+[a3.23] 58 port=tcp/9200   on: hv1/vm-{001-008,010-030} hv2/vm-{031-054,056-060}
+# [a4] count ctr>=2   5 of 58 read [u1]
+5 ctr=4   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+# [a5] ctr by image   32 of 58 read [u1]
+[a5.1] 5 image=registry.test/cache:5   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a5.2] 5 image=registry.test/worker:1.0.3   on: hv1/vm-{012,024} hv2/vm-{036,048,060}
+[a5.3] 8 image=registry.test/migrate:3   on: hv1/vm-{004,012,019,026} hv2/vm-{033,040,047,054}
+[a5.4] 15 image=registry.test/queue:7   on: hv1/vm-{004,008,012,016,020,024,028} hv2/vm-{032,036,040,044,048,052,056,060}
+[a5.5] 19 image=registry.test/front:2.1   on: hv1/vm-{003,006,012,015,018,021,024,027,030} hv2/vm-{033,036,039,042,045,048,051,054,057,060}
+# [a6] port tcp/7070   6 of 58 read [u1]
+6 tcp/7070 beacon user=nobody bind=any   on: hv1/vm-{005,016,027} hv2/vm-{038,049,060}
