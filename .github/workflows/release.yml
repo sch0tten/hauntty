@@ -35,8 +35,12 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# Every job runs only in sch0tten/hauntty (the `if:` on each job), so a
+# fork or any other copy of the repository runs nothing unless it changes
+# that condition.
 jobs:
   build:
+    if: github.repository == 'sch0tten/hauntty'
     name: test, build, checksum
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -127,6 +131,7 @@ jobs:
           retention-days: 14
 
   publish:
+    if: github.repository == 'sch0tten/hauntty'
     name: sign, attest, draft
     needs: build
     runs-on: ubuntu-latest

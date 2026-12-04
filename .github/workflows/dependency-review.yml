@@ -18,10 +18,13 @@ concurrency:
   group: dependency-review-${{ github.ref }}
   cancel-in-progress: true
 
+# Every job runs only in sch0tten/hauntty (the `if:` on each job), so a
+# fork or any other copy of the repository runs nothing unless it changes
+# that condition.
 jobs:
   review:
     name: dependency review
-    if: github.repository_visibility == 'public'
+    if: github.repository == 'sch0tten/hauntty'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

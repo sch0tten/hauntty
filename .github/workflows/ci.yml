@@ -23,11 +23,15 @@ concurrency:
 # runs on a contributor's machine. `make check` is the quick ones; the
 # Makefile names the rest (fuzz, cover, check-reproducible, vulncheck).
 
+# Every job runs only in sch0tten/hauntty (the `if:` on each job), so a
+# fork or any other copy of the repository runs nothing unless it changes
+# that condition.
 jobs:
   # The code is formatted, its module files are tidy, it passes vet for both
   # platforms and its tests pass under the race detector on both, against a
   # real bash on a PTY.
   test:
+    if: github.repository == 'sch0tten/hauntty'
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -61,6 +65,7 @@ jobs:
   # The linters .golangci.yml selects find nothing, in the files of either
   # platform (each has its own procmon, health and port census).
   lint:
+    if: github.repository == 'sch0tten/hauntty'
     name: lint (${{ matrix.goos }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -101,6 +106,7 @@ jobs:
   # How much of the code the race tests execute, per package, and that the
   # total has not fallen below the floor in .github/coverage-floor.txt.
   coverage:
+    if: github.repository == 'sch0tten/hauntty'
     name: coverage
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -141,7 +147,7 @@ jobs:
   coverage-upload:
     name: coverage (upload)
     needs: coverage
-    if: github.repository_visibility == 'public'
+    if: github.repository == 'sch0tten/hauntty'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -180,6 +186,7 @@ jobs:
   # target declared in the tree gets a short run on each change; nightly.yml
   # runs each for minutes.
   fuzz:
+    if: github.repository == 'sch0tten/hauntty'
     name: fuzz (short)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -207,6 +214,7 @@ jobs:
   # the version the Makefile pins (golang/govulncheck-action installs
   # @latest, so it is not used).
   vulncheck:
+    if: github.repository == 'sch0tten/hauntty'
     name: govulncheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -228,6 +236,7 @@ jobs:
   # Linux x86-64 runner and on a macOS arm64 one, and `same-bytes` below
   # compares what the two produced.
   build:
+    if: github.repository == 'sch0tten/hauntty'
     name: cross-build, reproducible (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -265,6 +274,7 @@ jobs:
   # the release binaries above: another operating system, another processor
   # architecture, another home directory. The digests have to be the same.
   same-bytes:
+    if: github.repository == 'sch0tten/hauntty'
     name: same bytes from two machines
     needs: build
     runs-on: ubuntu-latest
@@ -287,6 +297,7 @@ jobs:
   # embedded shell; zizmor audits them for the ways a workflow gets taken over
   # (unpinned actions, script injection, tokens that are wider than needed).
   workflow-lint:
+    if: github.repository == 'sch0tten/hauntty'
     name: workflows (actionlint, zizmor)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -319,6 +330,7 @@ jobs:
   # and every anchor at a heading that exists. Every code identifier the
   # reference documents name exists in the code.
   docs:
+    if: github.repository == 'sch0tten/hauntty'
     name: docs (links, identifiers)
     runs-on: ubuntu-latest
     timeout-minutes: 5

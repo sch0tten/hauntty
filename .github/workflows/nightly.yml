@@ -4,8 +4,8 @@ name: Nightly
 # minutes of fuzzing per target, the end-to-end suite against an estate drawn
 # from a new seed each night, and the vulnerability database as it is today.
 #
-# A scheduled run that fails opens one issue, or adds to the one already
-# open; the first night that passes closes it. A manual run reports nothing.
+# A scheduled run that fails is reported by GitHub's own notification of a
+# failed workflow run; the repository keeps no issue for it.
 #
 # GitHub runs a schedule only from the default branch, and stops it in a
 # repository that has had no activity for 60 days.
@@ -31,10 +31,14 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+# Every job runs only in sch0tten/hauntty (the `if:` on each job), so a
+# fork or any other copy of the repository runs nothing unless it changes
+# that condition.
 jobs:
   # Minutes, not seconds, of what a peer on the socket can send. A failing
   # input is kept as an artifact so it can be replayed and committed.
   fuzz:
+    if: github.repository == 'sch0tten/hauntty'
     name: fuzz ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -95,6 +99,7 @@ jobs:
   # nodes generated from a seed drawn tonight. The pull-request run uses a
   # fixed seed; this one finds what that estate happens not to contain.
   e2e:
+    if: github.repository == 'sch0tten/hauntty'
     name: end-to-end, random estate
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -157,6 +162,7 @@ jobs:
   # The code has not changed since yesterday; the vulnerability database may
   # have. This is the check that tells a quiet repository about a new advisory.
   vulncheck:
+    if: github.repository == 'sch0tten/hauntty'
     name: govulncheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -173,30 +179,3 @@ jobs:
       # At the version the Makefile pins, as in ci.yml.
       - name: govulncheck
         run: make vulncheck
-
-  # One issue for a failing night, closed by the first passing one.
-  report:
-    name: report
-    needs: [fuzz, e2e, vulncheck]
-    if: ${{ always() && github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read # check out the script
-      issues: write # open, comment on and close the nightly issue
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: open, update or close the issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT: ${{ github.sha }}
-          RESULT_FUZZ: ${{ needs.fuzz.result }}
-          RESULT_E2E: ${{ needs.e2e.result }}
-          RESULT_VULNCHECK: ${{ needs.vulncheck.result }}
-          E2E_SEED: ${{ needs.e2e.outputs.seed }}
-          E2E_NODES: ${{ needs.e2e.outputs.nodes }}
-        run: tools/ci/nightly-issue.sh

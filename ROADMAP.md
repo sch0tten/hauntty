@@ -10,6 +10,7 @@ Status words:
 |---|---|
 | **designed** | The shape is decided and written down (an ADR, or the entry itself). Not built. |
 | **planned** | Will be built. The design is still open. |
+| **running** | In place and in use; the entry says what is still open about it. |
 | **not started** | A known gap. Nothing is decided. |
 | **to verify** | Built, but not yet checked against the real thing (hardware, a distribution, a failure that was seen once). |
 | **undecided** | A proposal. It may not be built. |
@@ -225,11 +226,11 @@ A Mac can be a remote host (Apple Silicon). What is missing there:
 | Item | Status | Today |
 |---|---|---|
 | A current, reproducible measurement | planned | No measurement is published. What has run against real systems is listed in [validation.md](docs/validation.md), without figures. |
-| **Continuous integration on the public repository** | planned | The workflows ship in the tree: unit and race tests on two platforms, the end-to-end suite, nightly fuzzing, code scanning, dependency review, the sign-off check, Scorecard, and the release build with signing. They are switched off until the repository is open; until then the same checks are run locally before every merge and every tag. After the opening they are enabled on the new repository, their permissions and secrets are set up there, and they become required checks. |
-| A first run of the release workflow | to verify | The workflow that builds, signs and attests release binaries is written. It has not produced a release. |
+| **Continuous integration on this repository** | running | The workflows in the tree run here, and only here (a fork runs none of them): unit and race tests on two platforms, the end-to-end suite, nightly fuzzing, code scanning, dependency review, the sign-off check, Scorecard, and the release build. They passed on the first release's commit, and the release workflow built, signed and attested the 0.11.4 binaries. Dependency review and the sign-off check run only on pull requests. Still open: making them required checks once contributions are accepted ([CONTRIBUTING.md](CONTRIBUTING.md)). |
 | One unexplained failure of `go test -race ./internal/cli/` | to verify | Seen once, with no failing test named, while the daemon package's tests ran in parallel. Not reproduced in 18 later runs. |
 | Unit tests for the `connect` command, the fleet printers, `attach`, and the command paths of the guest verbs | not started | The bootstrap, the daemon's request routing, leases, transfers, `clean`, `uninstall`, the client against a daemon that breaks the protocol, and the daemon's guest handlers against a stand-in agent are tested in-process. `connect` itself has no seam between the command and `sshx`; the end-to-end suite ([e2e/](e2e/README.md)) exercises `connect`, and of the client's command paths of the guest verbs only `guest deploy --vm-match` is tested, against a scripted daemon. |
 | End-to-end coverage of guests, GPUs, units and container runtimes | not started | The hosts the suite generates have none; those paths are tested against fixtures. |
 
-To propose a change or report a gap, open an issue. To report a
-vulnerability, use the private channel in [SECURITY.md](SECURITY.md#reporting-a-vulnerability).
+The project does not take proposals or reports through a public tracker
+yet ([CONTRIBUTING.md](CONTRIBUTING.md)). To report a vulnerability, use the
+private channel in [SECURITY.md](SECURITY.md#reporting-a-vulnerability).

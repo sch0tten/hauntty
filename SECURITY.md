@@ -2,11 +2,13 @@
 
 ## Reporting a vulnerability
 
-Report security issues privately, not in a public issue: open a
-[GitHub private security advisory](https://github.com/sch0tten/hauntty/security/advisories/new).
-
-If you cannot use that form, open an issue that says only that you have a
-security report and how to reach you. Put no details in it.
+Report a vulnerability privately, through GitHub's private vulnerability
+reporting: open a
+[private security advisory](https://github.com/sch0tten/hauntty/security/advisories/new)
+(the repository's Security tab, "Report a vulnerability"). Only the
+maintainer sees it, and the fix and the advisory are prepared there. The
+repository has no public issue tracker, so this form is the only channel;
+put nothing about a vulnerability anywhere public.
 
 Include a description, the affected version and, if possible, the steps to
 reproduce. Expect an acknowledgment within a few days. Please allow time for

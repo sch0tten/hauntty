@@ -189,6 +189,11 @@ files stay until `uninstall`.
   time: each session keeps its directory and environment between commands,
   and every command is recorded.
 
+## Write-ups
+
+- [One AI Agent, Two Ways to Audit 400 VMs](https://ure.us/articles/hauntty-400-vm-audit/): the audit result, in two minutes.
+- [When a Fleet Audit Changes the Fleet](https://ure.us/articles/harness-for-fleet-agents-hauntty-measured/): how the read path was tested, a defect where the census started the service it was checking, and what is not shipping yet.
+
 ## Security model: no new way in
 
 hauntty opens no port and adds no credential. The operator has already
@@ -587,7 +592,7 @@ What is planned is in [ROADMAP.md](ROADMAP.md).
   tenants; a scale-out tier inspired by spine-and-leaf networks (per-host
   daemons as leaves, aggregation points as spines) toward thousands of
   hosts; change detection from the hypervisor's own counters with nothing
-  run in the guest; Cloud Hypervisor; CI on this repository. Each item, with
+  run in the guest; Cloud Hypervisor. Each item, with
   its status: [ROADMAP.md](ROADMAP.md).
 
 ## Status

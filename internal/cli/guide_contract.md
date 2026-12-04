@@ -1183,6 +1183,5 @@ limits, where its checkout and notes live) without building another binary.
 
 After substantial use, report what worked, where the friction was, what you
 misread and what you measured, scoped to what you ran. Write it for the
-person you work for, or as an issue on the hauntty repository with host
-names and anything private removed. A site that collects reports elsewhere
-says where in `guide.local.md`.
+person you work for, with host names and anything private removed. A site
+that collects reports elsewhere says where in `guide.local.md`.

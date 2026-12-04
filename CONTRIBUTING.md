@@ -1,10 +1,35 @@
 # Contributing to hauntty
 
+## Not accepting contributions yet
+
+hauntty does not accept contributions yet: no pull requests, and the
+repository has no issue tracker or project board. A pull request is closed
+with a pointer to this section.
+
+The reason is capacity and pace, not a policy against outside work. The
+project has one maintainer. The next versions change the design in places a
+contributor would touch first (how changes are sent to a fleet, how the
+inventory is kept, how callers are identified), and every change is checked
+on machines that only the maintainer can run it on. A contribution made
+against that moving design could not be reviewed and tested on fair terms.
+
+That may change once the design settles and there is a way to review and
+test outside changes on the same terms as the maintainer's own. When it
+does, this section says so. Until then:
+
+- A vulnerability: report it privately, as [SECURITY.md](SECURITY.md)
+  describes. That channel is open.
+- Anything else: fork the repository under its licence (Apache-2.0). The
+  rest of this file describes how the project is built and checked, for
+  anyone reading or forking the code, and for the day contributions open.
+
+## Scope
+
 hauntty has a stated scope: shell sessions on remote hosts for agents, a
 census of what those hosts and their guests run, and answers drawn from it.
-The contributions that fit best stay inside it: a fix with a test, a
-measured improvement, a clearer error message, a collector that reports
-what it could not read.
+The changes that fit best stay inside it: a fix with a test, a measured
+improvement, a clearer error message, a collector that reports what it
+could not read.
 
 ## How the project is developed
 
@@ -16,9 +41,9 @@ wrote it: the race tests, the linters, the fuzz targets and the end-to-end
 suite that CI runs. Reports from agents that operate hauntty on real hosts
 are a main source of changes.
 
-A contribution written with an AI assistant is welcome on the same terms as
-any other: a test that fails without the change, and a sign-off by a person
-who has read it and has the right to submit it.
+When contributions open, one written with an AI assistant will be welcome
+on the same terms as any other: a test that fails without the change, and a
+sign-off by a person who has read it and has the right to submit it.
 
 ## Build and test
 
@@ -137,8 +162,8 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 ## Sign-off
 
-Contributions are accepted under the project's licence (Apache-2.0), and every
-commit carries a sign-off stating that you have the right to submit it, as
+Contributions, once accepted, are taken under the project's licence
+(Apache-2.0), and every commit carries a sign-off stating that you have the right to submit it, as
 described by the [Developer Certificate of Origin](https://developercertificate.org/):
 
 ```bash
@@ -150,9 +175,11 @@ The maintainers sign off their own commits too. A check on every pull request
 
 ## Reporting
 
-- A bug: open an issue with the output of `hauntty version`, both platforms,
-  and the exact commands. Remove host names, addresses and secrets from what
-  you paste.
-- A vulnerability: privately, as [SECURITY.md](SECURITY.md) describes.
+- A vulnerability: privately, through GitHub's private vulnerability
+  reporting, as [SECURITY.md](SECURITY.md) describes.
+- A bug that is not a vulnerability: there is no public tracker yet (see
+  the first section). When there is one, a report needs the output of
+  `hauntty version`, both platforms and the exact commands, with host
+  names, addresses and secrets removed.
 
 Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).

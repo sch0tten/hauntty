@@ -28,10 +28,13 @@ concurrency:
   group: scorecard
   cancel-in-progress: false
 
+# Every job runs only in sch0tten/hauntty (the `if:` on each job), so a
+# fork or any other copy of the repository runs nothing unless it changes
+# that condition.
 jobs:
   analysis:
     name: scorecard
-    if: github.repository_visibility == 'public'
+    if: github.repository == 'sch0tten/hauntty'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
