@@ -104,6 +104,7 @@ func TestRouteMalformedFramesAreNeverRun(t *testing.T) {
 // limit is reached: the daemon does not keep reading (and holding) what a
 // peer sends without a newline. Other connections are served meanwhile.
 func TestRouteOverlongLineEndsItsConnection(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	c := h.dial(t)
 	other := h.dial(t)

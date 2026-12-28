@@ -60,8 +60,11 @@ func TestBriefGuideBudget(t *testing.T) {
 			t.Errorf("the brief still says %q", gone)
 		}
 	}
+	// The embedded contract is printed whole, in two parts: its intro, then
+	// (after the generated contents block) everything from its first section.
 	contract := renderGuide(true)
-	if !strings.Contains(contract, guideContract) || !strings.Contains(contract, "hauntty guide --full") {
+	intro, sections, ok := strings.Cut(guideContract, "\n## ")
+	if !ok || !strings.Contains(contract, intro) || !strings.Contains(contract, "## "+sections) || !strings.Contains(contract, "hauntty guide --full") {
 		t.Error("--contract must print the full contract")
 	}
 }

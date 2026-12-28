@@ -43,6 +43,7 @@ func waitResp(t *testing.T, d *Daemon, sess *Session, req *protocol.Request, wit
 }
 
 func TestWaitOnPID(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{}
 	c, sess := newTestController(t)
 	_ = c
@@ -66,6 +67,7 @@ func TestWaitOnPID(t *testing.T) {
 }
 
 func TestWaitOnPIDTimeout(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{}
 	c, sess := newTestController(t)
 	_ = c
@@ -83,6 +85,7 @@ func TestWaitOnPIDTimeout(t *testing.T) {
 }
 
 func TestWaitOnSeq(t *testing.T) {
+	t.Parallel()
 	d := &Daemon{}
 	c, sess := newTestController(t)
 
@@ -100,6 +103,7 @@ func TestWaitOnSeq(t *testing.T) {
 }
 
 func TestWaitFileMatch(t *testing.T) {
+	t.Parallel()
 	_, sess := newTestController(t)
 	d := &Daemon{}
 	dir := t.TempDir()
@@ -170,6 +174,7 @@ func waitLeft(t *testing.T, d *Daemon, sess *Session, req *protocol.Request) {
 // A wait ends when the client that asked for it is gone, whichever thing it
 // waits for and however far away its own deadline is.
 func TestWaitEndsWhenItsClientLeaves(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	d := &Daemon{controller: c}
 	dir := t.TempDir()

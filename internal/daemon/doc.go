@@ -58,4 +58,10 @@
 //   - A daemon with no client lease and no request for its grace period
 //     ends its sessions and exits, except while a command still runs
 //     (lease.go, ADR-0004).
+//   - The daemon reads a host with no request in flight in one place only,
+//     and only when it was started with ResidentInventory: the resident
+//     inventory (resident.go) reads domain definitions from libvirt on an
+//     interval. It has no agent call to make (residentLibvirt), a pass is
+//     not client activity, and a census takes a held value only while the
+//     domain's live id and state are the ones it was read under.
 package daemon

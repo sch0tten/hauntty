@@ -34,10 +34,24 @@ rules hold for you, in its words; the contract gives the reason for each:
 - NEVER PUT A SECRET IN A COMMAND: pass it with `--stdin-file F` (never
   recorded).
 
+When you change machines with `hauntty ensure` (a stated change: a plan,
+a rehearsal, a roll-out, an undo), three more rules hold; they are not in
+the brief (its budget is spent on the measured rules), and the contract
+gives the reason for each:
+
+- NEVER SHIP TO A COHORT WHAT WAS NOT REHEARSED ON ITS CANARY: plan with
+  `hauntty ensure`, `--rehearse` on the plan, then `--yes`.
+- ALWAYS VALIDATE BEFORE RELOAD: the daemon's own syntax check
+  (`rsyslogd -N1`, `nginx -t`, `sshd -t`) before anything reloads it.
+- ALWAYS STATE WHAT THE PROOF DOES NOT SHOW: `not-shown` in a spec,
+  `--not-shown` with the flags.
+
 A rule is changed in the brief first (it is judged there, by how often
 agents break it), then in the same words in the contract, the agent guide
 and this list:
-`TestTheBriefRulesAreTheSameWordsEverywhere` fails otherwise.
+`TestTheBriefRulesAreTheSameWordsEverywhere` fails otherwise. The three
+rules of a stated change are held the same way, from `changeRules` in
+`internal/cli/guide_flow_test.go`.
 
 ## What hauntty is
 
@@ -66,10 +80,11 @@ telemetry is chosen at run time: NVML if the driver's library loads, else
 | Path | What it is |
 |---|---|
 | `main.go` | Entry point. Receives the version stamp and embeds `docs/agent-guide.md` |
-| `internal/cli/` | Every verb, session resolution, fan-out over sessions and guests, staged runs, saving and loading censuses. Also `guide_brief.md` and `guide_contract.md`, compiled into the binary |
+| `internal/cli/` | Every verb, session resolution, fan-out over sessions and guests, staged runs, saving and loading censuses, stated changes and their undo (`ensure`, `undo`; experimental). Also `guide_brief.md` and `guide_contract.md`, compiled into the binary |
 | `internal/census/` | What is read from a census: the flat, by-fact, summary and class views, the diff, `--ask` answers, agreements, and the data-contract registry with the contract document and JSON Schemas generated from it. No flags, files or sockets, and nothing of package `daemon` |
 | `internal/daemon/` | What runs on the remote host: sessions, command monitoring, `/proc` classification, leases, output masking, file transfer, the census collectors, the libvirt and guest-agent transport |
 | `internal/protocol/` | Request and response types, the line-delimited JSON codec, size limits, the socket dial that checks the name's owner and the listener's account, and the census vocabulary the daemon and package `census` share (field values, request name rules, `BuildVisibility`), and `ShellQuote`, the one shell quoting rule |
+| `internal/redfish/` | `hauntty bmc`: a server's BMC read over Redfish, GET only, and the inventory made of it. Nothing of sessions or daemons |
 | `internal/sshx/` | Deploying the binary, starting the daemon and forwarding its socket, by running the system `ssh` and `scp` |
 | `internal/osguard/` | The only place that signals a process the caller holds no handle for, lists processes to choose one, or removes or renames a file |
 | `internal/testenv/` | Imported by tests only: the private root every test binary runs in, and its confinement through `osguard` |
@@ -83,9 +98,9 @@ Everything is under `internal/`: hauntty has no Go API. Each package's
 
 ## Build and test
 
-Go 1.27.4 or newer. `go.mod` states that version as the minimum (it has no
+Go 1.27.5 or newer. `go.mod` states that version as the minimum (it has no
 `toolchain` line): an older `go` with `GOTOOLCHAIN=auto`, the default,
-fetches 1.27.4 into the user module cache, and a newer one builds with
+fetches 1.27.5 into the user module cache, and a newer one builds with
 itself. No C toolchain.
 
 ```bash
@@ -237,6 +252,51 @@ A change that breaks one of these needs an ADR, not a refactor.
   text to that.
 - **What an agent permits is read** from `guest-info`, never assumed.
 
+**Stated changes** (`ensure`, `undo`)
+
+- **`undone` is a comparison, never an exit code.** A machine is reported
+  undone only after it was read again and is as it was found
+  (`leftAsFound`). Anything else says what differs, that it was not
+  compared, or that nothing shows it.
+- **A file is never written through a symlink at its path, and never loses
+  its owner, group or mode silently.** What cannot be looked at or kept is
+  `cannot`, before any write (`notWritable`). Every comparison of a file goes
+  through `fileState.differs`.
+- **What an undo needs is on disk before the machine is touched**
+  (`internal/cli/changes.go`, `~/.hauntty/changes/`). A machine whose part of
+  the record cannot be written is not touched.
+- **No undo starts under a command that may still be running.** A guest's
+  command cannot be stopped from outside: past its deadline, when an
+  answer is lost, or when a host's shell went away under a step (no exit
+  code, and the daemon does not say it never ran: `protocol.SaysNeverRan`),
+  the machine is `unknown` and the roll-out stops, whatever `--max-fail` is.
+  After it was undone every later `undo` compares it again, and takes it back
+  again only with `--again`: the same change made again on purpose looks as
+  the late command does.
+- **A step with no exit code has no result.** It is never taken for a
+  failure code, a proof or a state: a check that gave none (or 126 or 127)
+  is unread, and a captured state is its exact bytes or an error.
+- **An undo restores nothing over an edit** made since the change, in the
+  run that made it too: a verify census may come between. The
+  exception is a machine where the state the change left was not recorded
+  (the apply failed or its end was not seen, or an earlier undo failed): an
+  edit of that state made since cannot be detected and is overwritten. The
+  plan and the result name it (`ensureSpec.uncompared`).
+- **An undo skips the reload only in the run that made the change**, where
+  that run sent neither an apply command nor the reload. A later undo always
+  reloads: the service may have read the change since.
+- **`ensure` adds no sudo**, not even to read.
+
+**BMCs**
+
+- **Only GET is sent to a BMC** (`internal/redfish`): the transport refuses
+  any other method and any action target, and no Redfish session is
+  created. An administrator's account must be safe to give `hauntty bmc`.
+- **The BMC account goes only to the address typed, over TLS, and is never
+  recorded**: not on a command line, not in output, and in a staged run only
+  as the command's stdin. Nothing is sent before the certificate is verified
+  or pinned, unless the caller typed `--insecure`.
+
 **The census**
 
 - **Detect by artifact** (a socket, a binary on `PATH`), never by running a
@@ -245,6 +305,14 @@ A change that breaks one of these needs an ADR, not a refactor.
   blind spot (`denied`, `error`, `unsupported`), never an empty list.
   `visibility.complete` is rebuilt after nesting, so a gap inside a guest is a
   gap in the whole census.
+- **Only the resident inventory reads a host with no request in flight,
+  and it never calls an agent.** It runs only in a daemon started with
+  `--resident-inventory`. Its libvirt interface (`residentLibvirt`) has no
+  agent and no write call, a pass is not client activity and never
+  postpones the reaper, a failed read never replaces a held value, and a
+  census takes a held value only while the domain's live id and state are
+  the ones it was read under (`internal/daemon/resident.go`). Adding
+  another unasked read, or a call to that interface, is a design decision.
 - **The census does not start, stop or restart anything**, not even by
   connecting: a runtime socket that only systemd holds is socket
   activation, and nothing dials it or runs a CLI against it
@@ -261,6 +329,8 @@ A change that breaks one of these needs an ADR, not a refactor.
   of a primary, `upgrade --yes`, `connect --upgrade` and a daemon restart end
   every session there. Use `e2e/run.sh`, or a host that is yours.
 - Do not call a libvirt agent RPC without a deadline.
+- Do not make a guest's GPU fact `no` for a definition that was not read:
+  the field is left out, and the `vms/gpu` source says why.
 - Do not return an empty result for something that could not be read.
 - Do not move a trust decision about guest binaries into the client, or
   execute a guest-side file outside the rule.
@@ -326,3 +396,4 @@ A change that breaks one of these needs an ADR, not a refactor.
 | Which file holds what, and which test pins which rule? | [docs/components.md](docs/components.md) |
 | Why was it designed this way? | [docs/adr/](docs/adr/README.md) |
 | What is not built? | [ROADMAP.md](ROADMAP.md); security gaps in [SECURITY.md](SECURITY.md#known-gaps) |
+

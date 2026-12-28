@@ -13,6 +13,7 @@
         {
           "name": "app01",
           "state": "running",
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "exec": true,
@@ -73,6 +74,10 @@
           "mem_mib": 4096,
           "ips": [
             "198.51.100.11"
+          ],
+          "guest_has_gpu": "yes",
+          "guest_gpu_type": [
+            "nvidia-558"
           ],
           "agent": {
             "present": true,
@@ -223,6 +228,7 @@
           "ips": [
             "198.51.100.12"
           ],
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "exec": true,
@@ -365,6 +371,7 @@
           "ips": [
             "198.51.100.13"
           ],
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "exec": true,
@@ -530,6 +537,7 @@
           "ips": [
             "198.51.100.14"
           ],
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "exec": true,
@@ -682,6 +690,7 @@
           "ips": [
             "198.51.100.15"
           ],
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "exec": true,
@@ -844,6 +853,7 @@
           "state": "running",
           "vcpu": 4,
           "mem_mib": 8192,
+          "guest_has_gpu": "no",
           "agent": {
             "present": true,
             "detail": "agent answers but guest-exec is disabled in this image",
@@ -882,7 +892,8 @@
           "name": "cvm-a",
           "state": "shut off",
           "vcpu": 8,
-          "mem_mib": 32768
+          "mem_mib": 32768,
+          "guest_has_gpu": "no"
         }
       ],
       "ports": [
@@ -975,6 +986,11 @@
         {
           "area": "gpus",
           "source": "sysfs",
+          "status": "ok"
+        },
+        {
+          "area": "vms/gpu",
+          "source": "libvirt",
           "status": "ok"
         }
       ],
@@ -1198,6 +1214,10 @@
     },
     {
       "hostname": "node03",
+      "nic_macs": [
+        "02:00:00:00:00:0a",
+        "02:00:00:00:00:0b"
+      ],
       "taken_at": "2026-12-01T10:00:00Z",
       "access": {
         "root": false,

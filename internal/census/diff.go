@@ -326,6 +326,8 @@ func diffLineArea(e FlatEntry) string {
 var diffFacetFields = map[string]map[string][]string{"ctr": {
 	"containers/os":             {"os", "pkg"},
 	protocol.ContainerStateArea: {"restarts", "restart", "exit", "ip", "net"},
+}, "vm": {
+	protocol.GuestGPUArea: {"guest_has_gpu", "guest_gpu_type"},
 }}
 
 // diffAreas are the parts and facets a blind line can leave unread.
@@ -414,6 +416,9 @@ func DiffFlatOpts(old, cur []FlatEntry, o DiffOpts) FlatDiff {
 		parts.dropFacets(n, from, to)
 		if n.Kind == "ctr" {
 			dropUnreadCtrState(old, n, from, to)
+		}
+		if n.Kind == "vm" {
+			dropUnreadVMGPU(old, n, from, to)
 		}
 		if n.Kind == "vm" && len(n.ID) > 0 && unreadBoth[n.Path+"/"+n.ID[0]] {
 			for f := range unreadVMFields {
@@ -519,6 +524,21 @@ func dropUnreadCtrState(o, n FlatEntry, from, to map[string]string) {
 				delete(to, f)
 			}
 		}
+	}
+}
+
+// dropUnreadVMGPU removes from a change of a vm line the guest GPU fields
+// read on one side only: against a census that did not read them (taken
+// without --health, or a definition libvirt would not give), their
+// appearance is a change of the census, not of the domain. Read on both
+// sides, they are compared.
+func dropUnreadVMGPU(o, n FlatEntry, from, to map[string]string) {
+	if vmGPURead(o) == vmGPURead(n) {
+		return
+	}
+	for f := range vmGPUFields {
+		delete(from, f)
+		delete(to, f)
 	}
 }
 

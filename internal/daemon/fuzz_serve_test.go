@@ -111,7 +111,7 @@ var fuzzWithheld = map[string]bool{
 	protocol.OpExec: true, protocol.OpInput: true, protocol.OpPush: true, protocol.OpPull: true,
 	protocol.OpSpawn: true, protocol.OpKill: true, protocol.OpInventory: true,
 	protocol.OpGuestList: true, protocol.OpGuestExec: true, protocol.OpGuestDeploy: true,
-	protocol.OpGuestPush: true, protocol.OpGuestPull: true,
+	protocol.OpGuestPush: true, protocol.OpGuestPull: true, protocol.OpGuestSSHKeys: true,
 }
 
 // fuzzHolding are the ops that may hold the connection: after one of them

@@ -9,7 +9,9 @@
 //
 // The same binary is the daemon. `hauntty daemon` hands over to package
 // daemon at once, and a few verbs exist to be run on the far side by a
-// client: lease, inventory --self, kernel --self.
+// client: lease, inventory --self, kernel --self, bmc --self. One verb is run by an
+// agent harness and answers it alone: `hauntty hook claude` (hook.go) reads
+// a hook event on stdin and writes one JSON answer, and fails open.
 //
 // What this package must never do:
 //

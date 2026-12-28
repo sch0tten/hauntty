@@ -239,6 +239,7 @@ type olderClientResponse struct {
 // to the record, and a client that predates next_offset still decodes the
 // first part as a well-formed answer.
 func TestReadOpAnswersAHugeStreamInFramesThatFit(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("writes and reads a 12 MiB record")
 	}

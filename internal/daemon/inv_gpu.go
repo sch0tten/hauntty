@@ -215,8 +215,16 @@ type domainDevices struct {
 	mdev    []string // mediated-device UUIDs
 }
 
-// parseDomainHostdevs reads the <hostdev> elements of a domain's XML.
+// parseDomainHostdevs reads the <hostdev> elements of a domain's XML; text
+// that is not XML names none.
 func parseDomainHostdevs(xmlText string) (pci, mdev []string) {
+	pci, mdev, _ = parseDomainHostdevsOK(xmlText)
+	return pci, mdev
+}
+
+// parseDomainHostdevsOK is parseDomainHostdevs for a caller that must tell
+// "names no host device" from "could not be parsed" (ok false).
+func parseDomainHostdevsOK(xmlText string) (pci, mdev []string, ok bool) {
 	var doc struct {
 		Devices struct {
 			Hostdevs []struct {
@@ -234,7 +242,7 @@ func parseDomainHostdevs(xmlText string) (pci, mdev []string) {
 		} `xml:"devices"`
 	}
 	if xml.Unmarshal([]byte(xmlText), &doc) != nil {
-		return nil, nil
+		return nil, nil, false
 	}
 	hex := func(s string) (uint64, bool) {
 		v, err := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "0x"), 16, 32)
@@ -257,7 +265,7 @@ func parseDomainHostdevs(xmlText string) (pci, mdev []string) {
 			}
 		}
 	}
-	return pci, mdev
+	return pci, mdev, true
 }
 
 // gpuTelemetry is the NVML → nvidia-smi gate for the cards this machine's
@@ -433,6 +441,9 @@ func censusGPUs(inv *protocol.InventoryInfo, sys string, hd hostDomains) {
 	cards := listPCIGPUs(sys)
 	if len(cards) == 0 {
 		addSource(inv, gpuArea, "sysfs", "absent", "no display-class PCI device")
+		// No card on this machine: a domain whose definition was read holds
+		// none, which is an answer too.
+		guestGPUFactsOf(inv, nil, hd)
 		return
 	}
 	var telemetry []protocol.GPUInfo
@@ -444,10 +455,22 @@ func censusGPUs(inv *protocol.InventoryInfo, sys string, hd hostDomains) {
 		}
 	}
 	inv.GPUs = placeGPUs(cards, hd, telemetry, source)
+	guestGPUFactsOf(inv, cards, hd)
 	for i := range inv.GPUs {
 		inv.GPUs[i].Procs = gpuProcNames(inv.GPUs[i].Info, inv)
 	}
 	recordGPUSource(inv, hd.note)
+}
+
+// guestGPUFactsOf writes guest_has_gpu and guest_gpu_type on the vm lines of
+// a hypervisor's census from the reads of its domains'
+// definitions and the cards just listed and named. A census that lists no
+// domain (one narrowed to other parts) states nothing about them.
+func guestGPUFactsOf(inv *protocol.InventoryInfo, cards []pciGPU, hd hostDomains) {
+	if len(inv.VMs) == 0 {
+		return
+	}
+	applyGuestGPUFacts(inv, cards, gpuModelNames(inv.GPUs), hd)
 }
 
 // recordGPUSource says how complete the GPU census of a machine is.

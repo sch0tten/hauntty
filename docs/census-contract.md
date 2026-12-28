@@ -235,6 +235,9 @@ In the order they are written within a machine.
 | `unit` | always (running non-stock and failed units); --unit names more | One per reported systemd unit. |
 | `pkg` | --pkg | One per asked package on the machine, and one per running container that could be read (ctr= names it). |
 | `kerr` | --kernel | One per group of this boot's kernel errors, largest first, five at most. |
+| `bmc` | hauntty ask, a bmc/hw/fw question: the newest saved report of `hauntty bmc` joined to this machine | The BMC that describes this machine, one line. |
+| `hw` | with a bmc line | One per part the BMC reports: CPUs, memory slots, drives, controllers, PCIe devices and slots, NICs, power supplies, fans, temperatures, voltages, sensors, certificates, accounts. |
+| `fw` | with a bmc line | One per firmware version the BMC reports: its firmware inventory, then versions a part carries (the BIOS, the BMC, a drive's, a controller's, microcode). |
 | `blind` | always | Something the census could not see on this machine, and why. |
 
 ### `machine`
@@ -386,6 +389,8 @@ By-fact: one fact per field.
 | `nested` | `no \| guest-agent \| session` (open) | stable | kept | How the guest's own census was obtained; no = it was not. |
 | `note` | string | stable | dropped | Why the guest was not censused, or what its census lacks. |
 | `info` | string | stable | dropped | Something about how the guest was censused that is no gap: an older hauntty in the guest that was bypassed because the read-only script answers what it could not. Never a blind line. |
+| `guest_has_gpu` | `yes \| no` | stable | kept | With --health, on a hypervisor: whether the domain's definition gives it a GPU, a display-class PCI card passed whole or a mediated device of one. Read from the definition on the hypervisor, never in the guest, and whether the domain runs or not (state= says which). Absent = not read (a census without --health, a definition libvirt would not give, a blind line over vms/gpu): never no. |
+| `guest_gpu_type` | comma list | stable | each | With guest_has_gpu=yes: the distinct types of those devices. A card's name where a driver on the hypervisor names that vendor:device id, else <vendor>:<device>; for a mediated device its mdev type. |
 
 ### `ctr`
 
@@ -520,6 +525,76 @@ One per group of this boot's kernel errors, largest first, five at most.
 | `prio` | `emerg \| alert \| crit \| err \| warning` (open) | stable | kept |  |
 | `injected` | `1` | stable | kept | Written to the kernel log from userspace (/dev/kmsg), not by the kernel. |
 
+### `bmc`
+
+The BMC that describes this machine, one line. Joined by the hardware, never by name: the system's SMBIOS UUID, or a MAC the BMC reports for the host's NICs among the machine's physical NICs. Its hw and fw lines are what that BMC reported when it was read (read_at), not a read of the machine now. A root machine only; a machine with no report joined is unread (bmc) for every bmc, hw and fw question.
+
+```
+<path> bmc <address> key=value…
+```
+
+By-fact: one fact per field.
+
+| positional | form | class | meaning |
+|---|---|---|---|
+| address |  | identity | The BMC's address, as it was read. |
+
+| field | type | class | by-fact | meaning |
+|---|---|---|---|---|
+| `read_at` | string | volatile | dropped | When the BMC was read (RFC3339). |
+| `complete` | `yes \| no` | stable | kept | no = a resource of the standard inventory was not read (blind=); a vendor resource the account may not read (oem_unreadable=) leaves it yes. |
+| `join` | `mac \| uuid` | stable | kept | What joined it: a MAC, or the system UUID. |
+| `redfish` | string | stable | kept | The service's Redfish version. |
+| `secure_boot` | `on \| off` | stable | kept | Absent = not served. |
+| `cred_bootstrap` | `on \| off` | stable | kept | The host interface's credential bootstrapping: on = software on the host can obtain a BMC account without a password. Absent = not served. |
+| `oem_unreadable` | int — vendor resources the account may not read | stable | positive |  |
+| `blind` | int — resources of the standard inventory not read | stable | positive |  |
+| `clock_skew_s` | int — seconds, the BMC's clock minus the reader's | volatile | dropped | Moves by itself: `--diff` reports a change of it only with `--volatile`. |
+
+### `hw`
+
+One per part the BMC reports: CPUs, memory slots, drives, controllers, PCIe devices and slots, NICs, power supplies, fans, temperatures, voltages, sensors, certificates, accounts.
+
+```
+<path> hw <part> <name> key=value…
+```
+
+| positional | form | class | meaning |
+|---|---|---|---|
+| part |  | identity | What it is: system, chassis, manager, cpu, gpu, accelerator, memory, drive, storage_controller, volume, pcie_device, pcie_function, pcie_slot, network_adapter, network_port, network_function, host_nic, bmc_nic, host_interface, usb_controller, usb_port, graphics_controller, power_supply, power, voltage, fan, temperature, sensor, secure_boot, certificate, account, protocols, other. |
+| name |  | identity | Its name as the BMC serves it (a slot, a sensor, a DIMM locator). |
+
+| field | type | class | by-fact | meaning |
+|---|---|---|---|---|
+| `state` | `Enabled \| Disabled \| Absent \| StandbyOffline \| StandbySpare \| InTest \| Starting \| Deferring \| Quiesced \| Updating \| UnavailableOffline` (open) | stable | kept | Redfish Status.State. Absent = an empty slot or a header with nothing on it. |
+| `health` | `OK \| Warning \| Critical` | stable | kept | Redfish Status.Health. |
+| `mfr` | string | stable | kept |  |
+| `model` | string | stable | kept |  |
+| `serial` | string | stable | kept, never *(n) |  |
+| `pn` | string | stable | kept | Part number. |
+| `fw` | string | stable | kept | The part's firmware, where it carries one. |
+| `reading` | string | volatile | dropped | A fan's, temperature's, voltage's or sensor's reading when it was read; absent = none (a fan header with nothing on it). Moves by itself: `--diff` reports a change of it only with `--volatile`. |
+| `units` | string | stable | kept | The reading's units (RPM, %, C, V). |
+| `blank` | comma list | stable | kept | Fields the BMC served blank or as a placeholder (N/A, Unknown): a FRU never written, not a value. |
+
+### `fw`
+
+One per firmware version the BMC reports: its firmware inventory, then versions a part carries (the BIOS, the BMC, a drive's, a controller's, microcode).
+
+```
+<path> fw <component> key=value…
+```
+
+| positional | form | class | meaning |
+|---|---|---|---|
+| component |  | identity |  |
+
+| field | type | class | by-fact | meaning |
+|---|---|---|---|---|
+| `version` | string | stable | kept, never *(n) | Compared in natural order: fw BIOS version<2.05. |
+| `source` | `firmware_inventory \| system \| manager \| cpu \| drive \| storage_controller \| pcie_device \| network_adapter` (open) | stable | kept | Where it was read: the firmware inventory, or the kind of part that carries it. |
+| `updateable` | `yes \| no` | stable | kept |  |
+
 ### `blind`
 
 Something the census could not see on this machine, and why. The only way a gap is expressed.
@@ -609,7 +684,7 @@ computed from the flat lines of §4 and nothing else: no probe, no daemon involv
 
 The words are the flat line's: nothing new to learn.
 
-- **kind**: one of `machine count health gpu gpu-mig vm ctr svc port unit pkg kerr blind`.
+- **kind**: one of `machine count health gpu gpu-mig vm ctr svc port unit pkg kerr bmc hw fw blind`.
 - **positional**: patterns for the kind's positional tokens, in the flat line's order; leading tokens
   may be left out (`unit ssh.service` for `unit system ssh.service`, `ctr web` for
   `ctr podman/system web`). `*` is any run of characters, `?` is one: `port tcp/80*`, `ctr *redis*`.
@@ -648,13 +723,16 @@ The words are the flat line's: nothing new to learn.
 | `health` |  | `up load cpus psi mem_avail swap steal flags` |
 | `gpu` | `<pci> <name>` | `pci name vendor device placement driver reserved_for vgpu telemetry util mem temp slowdown power default fan pstate link reasons procs flags` |
 | `gpu-mig` | `<instance>` | `instance name profile mem` |
-| `vm` | `<name>` | `name state vcpu mem_mib cur_mib ips agent nested note info` |
+| `vm` | `<name>` | `name state vcpu mem_mib cur_mib ips agent nested note info guest_has_gpu guest_gpu_type` |
 | `ctr` | `<scope> <name>` | `scope name image state ports ns pod infra os pkg restarts restart exit ip net bind` |
 | `svc` | `<platform> <service>` | `platform service name type ports ext` |
 | `port` | `<port> <process>` | `port process name addrs unit vm user ctr owner bind origin` |
 | `unit` | `<scope> <unit>` | `scope unit name state enabled desc` |
 | `pkg` | `<name>` | `name version mgr status ctr scope owner ns pod` |
 | `kerr` | `<message>` | `message name count prio injected` |
+| `bmc` | `<address>` | `address name read_at complete join redfish secure_boot cred_bootstrap oem_unreadable blind clock_skew_s` |
+| `hw` | `<part> <name>` | `part name state health mfr model serial pn fw reading units blank` |
+| `fw` | `<component>` | `component name version source updateable` |
 | `blind` | `<area>` | `area name reason` |
 
 | question | query |
@@ -893,7 +971,7 @@ saved census of the same sessions that looked as deep (`reach=`). Lines are matc
 - A machine read at neither census (unread at both, or unread at one and absent from the other) has
   no line: a change of the reason it could not be read is not a change of the machine, and the
   fields of its `vm` line that only say why (`agent`, `nested`, `note`, `info`) are not compared.
-- **A fact that moves by itself is not a change**: `machine kerr`, `health flags`, `gpu flags`, `vm cur_mib`, `ctr ip`, `kerr count`, and every volatile field (§3).
+- **A fact that moves by itself is not a change**: `machine kerr`, `health flags`, `gpu flags`, `vm cur_mib`, `ctr ip`, `kerr count`, `bmc clock_skew_s`, `hw reading`, and every volatile field (§3).
   A `# <n> change(s) of fields that move by themselves are not shown (…)` line counts and names them;
   `--volatile` reports them, readings included.
 - A derived fact (§3) is never compared: the line it follows from is.

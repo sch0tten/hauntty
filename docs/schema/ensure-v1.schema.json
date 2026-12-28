@@ -1,0 +1,436 @@
+{
+  "$defs": {
+    "askLine": {
+      "additionalProperties": true,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "fact": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "integer"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "of": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "fact",
+        "machines",
+        "of"
+      ],
+      "type": "object"
+    },
+    "askNotRead": {
+      "additionalProperties": true,
+      "properties": {
+        "area": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "area",
+        "machines"
+      ],
+      "type": "object"
+    },
+    "fileProof": {
+      "additionalProperties": true,
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "after_attrs": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "before_attrs": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "path"
+      ],
+      "type": "object"
+    },
+    "machineProof": {
+      "additionalProperties": true,
+      "properties": {
+        "check_after": {
+          "type": "integer"
+        },
+        "check_before": {
+          "type": "integer"
+        },
+        "ended": {
+          "type": "string"
+        },
+        "failed_at": {
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/fileProof"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "machine": {
+          "type": "string"
+        },
+        "not_compared": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "started": {
+          "type": "string"
+        },
+        "state_after": {
+          "type": "string"
+        },
+        "state_before": {
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/stepRecord"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "undo": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ended",
+        "machine",
+        "outcome",
+        "started",
+        "steps"
+      ],
+      "type": "object"
+    },
+    "planMachine": {
+      "additionalProperties": true,
+      "properties": {
+        "cohort": {
+          "type": "string"
+        },
+        "native": {
+          "type": "boolean"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "planOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "for": {
+          "type": "string"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/askLine"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "machines": {
+          "additionalProperties": {
+            "$ref": "#/$defs/planMachine"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "no_undo": {
+          "type": "boolean"
+        },
+        "spec": {
+          "type": "string"
+        },
+        "unread": {
+          "items": {
+            "$ref": "#/$defs/askNotRead"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "intent",
+        "lines",
+        "machines",
+        "name",
+        "spec"
+      ],
+      "type": "object"
+    },
+    "rehearsalOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "change": {
+          "type": "string"
+        },
+        "cohort": {
+          "type": "string"
+        },
+        "failed_at": {
+          "type": "string"
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "proof": {
+          "$ref": "#/$defs/machineProof"
+        },
+        "record": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "change",
+        "cohort",
+        "held",
+        "machine",
+        "name",
+        "proof",
+        "record",
+        "spec"
+      ],
+      "type": "object"
+    },
+    "rolloutOutput": {
+      "additionalProperties": true,
+      "properties": {
+        "canaries": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "change": {
+          "type": "string"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "machines": {
+          "items": {
+            "$ref": "#/$defs/machineProof"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_shown": {
+          "type": "string"
+        },
+        "plan": {
+          "type": "string"
+        },
+        "proof": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "record": {
+          "type": "string"
+        },
+        "rehearsed": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "spec": {
+          "type": "string"
+        },
+        "stopped": {
+          "type": "string"
+        },
+        "undo_of": {
+          "type": "string"
+        },
+        "waves": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "change",
+        "machines",
+        "name",
+        "not_shown",
+        "proof",
+        "record",
+        "spec",
+        "waves"
+      ],
+      "type": "object"
+    },
+    "stepRecord": {
+      "additionalProperties": true,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "may_run": {
+          "type": "boolean"
+        },
+        "ms": {
+          "type": "integer"
+        },
+        "out": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "rc": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "string"
+        },
+        "step": {
+          "type": "string"
+        },
+        "timed_out": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "ms",
+        "step"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sch0tten/hauntty/main/docs/schema/ensure-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/planOutput"
+    },
+    {
+      "$ref": "#/$defs/rehearsalOutput"
+    },
+    {
+      "$ref": "#/$defs/rolloutOutput"
+    }
+  ],
+  "description": "ensure \u003ctargets\u003e \u003cchange\u003e --json prints a plan {handle, name, spec, lines[], unread[], machines{}}; --rehearse --json a rehearsal {machine, cohort, held, failed_at, proof}; --yes --json (and undo --yes --json) a roll-out {handle, waves[], stopped, proof[], not_shown, machines[]}, one proof per machine with its steps, file digests and state digests. Properties are only ever added; ignore the ones you do not know.",
+  "title": "hauntty ensure --json: a plan, a rehearsal, or a roll-out (and hauntty undo --json)"
+}

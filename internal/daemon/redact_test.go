@@ -35,6 +35,41 @@ func TestRedactCredentialPatterns(t *testing.T) {
 	}
 }
 
+// A credential printed as a header — `curl -v`, a proxy log, a `curl -H`
+// command line, a JSON dump of request headers — is masked too. A line that
+// merely talks about such a header, without a value behind it, is not touched.
+func TestRedactCredentialHeaders(t *testing.T) {
+	cases := []struct {
+		in, want string
+		n        int
+	}{
+		{"> Authorization: Bearer abc.def.ghi", "> Authorization: Bearer [REDACTED]", 1},
+		{"authorization: basic dXNlcjpwYXNz", "authorization: basic [REDACTED]", 1},
+		{"Proxy-Authorization: Basic Zm9vOmJhcg==", "Proxy-Authorization: Basic [REDACTED]", 1},
+		{"curl -H 'Authorization: Bearer abc123' https://192.0.2.5/x", "curl -H 'Authorization: Bearer [REDACTED]' https://192.0.2.5/x", 1},
+		{`{"Authorization": "Bearer abc123", "accept": "*/*"}`, `{"Authorization": "Bearer [REDACTED]", "accept": "*/*"}`, 1},
+		{"Authorization: EXAMPLE-SCHEME Credential=example/today, Signature=0123abcd", "Authorization: [REDACTED]", 1},
+		{"X-Api-Key: k-abcdef", "X-Api-Key: [REDACTED]", 1},
+		{`-H "X-Auth-Token: tokabc" -H "Accept: text/plain"`, `-H "X-Auth-Token: [REDACTED]" -H "Accept: text/plain"`, 1},
+		{"PRIVATE-TOKEN: abcdef", "PRIVATE-TOKEN: [REDACTED]", 1},
+		{"authorization failed for user ops", "authorization failed for user ops", 0},
+		{"Accept: text/plain", "Accept: text/plain", 0},
+		{"the x-api-key header was missing", "the x-api-key header was missing", 0},
+	}
+	for _, c := range cases {
+		got, n := redactBytes([]byte(c.in), nil, true)
+		if string(got) != c.want || n != c.n {
+			t.Errorf("redact(%q)\n got %q (%d masked)\nwant %q (%d masked)", c.in, got, n, c.want, c.n)
+		}
+	}
+	in := "Authorization: Bearer abc123\nnext line stays\n"
+	want := "Authorization: Bearer [REDACTED]\nnext line stays\n"
+	got, n := redactBytes([]byte(in), nil, true)
+	if string(got) != want || n != 1 {
+		t.Errorf("redact(%q)\n got %q (%d masked)\nwant %q (1 masked)", in, got, n, want)
+	}
+}
+
 func TestStdinSecretsDerivation(t *testing.T) {
 	got := stdinSecrets([]byte("DB_PASS=Tr0ub4dor&3\nuser: admin\nyes\n"))
 	has := func(s string) bool {
@@ -124,6 +159,7 @@ func streamMask(t *testing.T, data []byte, secrets []string, credentials bool, w
 // that falls on one must be masked like any other. The window is set to its
 // smallest legal size so that nearly every secret meets a boundary.
 func TestMaskerEqualsWholeBufferMasking(t *testing.T) {
+	t.Parallel()
 	const line = "key-0123456789-line-secret"
 	payload := "first-line-of-payload\n" + line + "\nlast-line-of-payload"
 	secrets := stdinSecrets([]byte(payload))
@@ -139,6 +175,10 @@ func TestMaskerEqualsWholeBufferMasking(t *testing.T) {
 			fmt.Fprintf(&doc, "begin\n%s\nend %d\n", payload, i)
 		case i%5 == 0:
 			fmt.Fprintf(&doc, "%*scurl https://ops:pw-%d@infra.example/x?token=tk%d --password pw%d\n", i%17, "", i, i, i)
+		case i%13 == 0:
+			fmt.Fprintf(&doc, "%*s> Authorization: Bearer hdr%d.part%d\n< X-Api-Key: key%d\n", i%23, "", i, i, i)
+		case i%17 == 0:
+			fmt.Fprintf(&doc, "%*skey follows\n%s\n%s%s\n", i%29, "", keyMarker("BEGIN", "EC "), keyBody(3), keyMarker("END", "EC "))
 		default:
 			fmt.Fprintf(&doc, "%*sline %d of ordinary output\n", i%19, "", i)
 		}
@@ -431,6 +471,7 @@ func TestRewriteFromKeepsBytesAppendedDuringMasking(t *testing.T) {
 // blanks are inside the credential, placed at every distance from the end
 // of the first buffer.
 func TestMaskerNeverCutsACredentialAtItsBlank(t *testing.T) {
+	t.Parallel()
 	const value = "pw_value_0123456789_x"
 	shapes := map[string]struct{ head, cred, tail string }{
 		"json":        {`{"data":"`, `","password": "` + value + `","more":"`, `"}`},
@@ -440,24 +481,37 @@ func TestMaskerNeverCutsACredentialAtItsBlank(t *testing.T) {
 	for name, sh := range shapes {
 		blank := strings.IndexByte(sh.cred, ' ')
 		for _, at := range []int{2*maskWindow - 1, 2*maskWindow - 3, 2*maskWindow - len(value), 2*maskWindow - 4096, 2*maskWindow - maskWindow/2 - 1, maskWindow + 7} {
-			pad := at - len(sh.head) - blank
-			line := sh.head + strings.Repeat("x", pad) + sh.cred + strings.Repeat("y", 2*maskWindow+4096-pad) + sh.tail + "\n"
-			path := filepath.Join(t.TempDir(), "stdout")
-			if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			n, err := redactFile(path, nil, true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want, wantN := redactBytes([]byte(line), nil, true)
-			if bytes.Contains(got, []byte(value)) || n != 1 || !bytes.Equal(got, want) || wantN != 1 {
-				t.Errorf("%s, blank at byte %d of a %d-byte line: masked %d (whole line: %d); value survived: %v", name, at, len(line), n, wantN, bytes.Contains(got, []byte(value)))
-			}
+			// One subtest per case, in parallel: each masks a line of about
+			// two windows twice, which under -race is the slowest work of
+			// the package.
+			t.Run(fmt.Sprintf("%s/%d", name, at), func(t *testing.T) {
+				t.Parallel()
+				maskerCaseAtBlank(t, name, sh.head, sh.cred, sh.tail, value, blank, at)
+			})
 		}
+	}
+}
+
+// maskerCaseAtBlank masks one line of TestMaskerNeverCutsACredentialAtItsBlank:
+// the credential's blank at byte at, the file masker against the whole-buffer one.
+func maskerCaseAtBlank(t *testing.T, name, head, cred, tail, value string, blank, at int) {
+	t.Helper()
+	pad := at - len(head) - blank
+	line := head + strings.Repeat("x", pad) + cred + strings.Repeat("y", 2*maskWindow+4096-pad) + tail + "\n"
+	path := filepath.Join(t.TempDir(), "stdout")
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, err := redactFile(path, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, wantN := redactBytes([]byte(line), nil, true)
+	if bytes.Contains(got, []byte(value)) || n != 1 || !bytes.Equal(got, want) || wantN != 1 {
+		t.Errorf("%s, blank at byte %d of a %d-byte line: masked %d (whole line: %d); value survived: %v", name, at, len(line), n, wantN, bytes.Contains(got, []byte(value)))
 	}
 }

@@ -7,10 +7,15 @@ package protocol
 // deliberately does NOT govern anything: no start/stop/restart, no caching —
 // every call is a fresh read.
 type InventoryInfo struct {
-	Hostname   string          `json:"hostname"`
-	MachineID  string          `json:"machine_id,omitempty"` // /etc/machine-id — identity over names; fleets collide on hostnames
-	TakenAt    string          `json:"taken_at"`             // RFC3339 UTC — a census is only meaningful with its timestamp
-	Access     *AccessInfo     `json:"access,omitempty"`     // the vantage the census ran with = the ceiling on what it could see
+	Hostname  string `json:"hostname"`
+	MachineID string `json:"machine_id,omitempty"` // /etc/machine-id — identity over names; fleets collide on hostnames
+	// The hardware's identity, for joining a BMC's report to this machine
+	// (ADR-0016): the MACs of its physical NICs (lowercase, sorted), and the
+	// SMBIOS system UUID where it could be read (lowercase; root only on Linux).
+	NICMACs    []string        `json:"nic_macs,omitempty"`
+	HWUUID     string          `json:"hw_uuid,omitempty"`
+	TakenAt    string          `json:"taken_at"`         // RFC3339 UTC — a census is only meaningful with its timestamp
+	Access     *AccessInfo     `json:"access,omitempty"` // the vantage the census ran with = the ceiling on what it could see
 	VMs        []VMInfo        `json:"vms,omitempty"`
 	Containers []ContainerInfo `json:"containers,omitempty"`
 	Ports      []PortInfo      `json:"ports,omitempty"`
@@ -266,23 +271,38 @@ type SourceInfo struct {
 	Source string `json:"source,omitempty"` // how it was read: "api", "cli", "sudo-cli", "procfs", "procfs+ss"
 	Status string `json:"status"`           // "ok", "absent", "denied", "error"
 	Note   string `json:"note,omitempty"`
+	// AgeS is the age, in seconds, of the oldest value of this area that was
+	// served from the daemon's resident inventory and not read for this
+	// census. Absent: everything was read for this census.
+	AgeS *int `json:"age_s,omitempty"`
 }
 
 // VMInfo is one libvirt guest. Nested is filled client-side only: when the
 // caller holds a live session to the guest, the guest's own inventory is
 // embedded here (pstree-style), so one call can show containers inside VMs.
 type VMInfo struct {
-	Name      string      `json:"name"`
-	UUID      string      `json:"uuid,omitempty"` // libvirt domain UUID — the fleet-unique key
-	State     string      `json:"state"`          // "running", "shut off", "paused", ...
-	VCPU      int         `json:"vcpu,omitempty"`
-	MemMiB    uint64      `json:"mem_mib,omitempty"` // maximum memory
-	CurMiB    uint64      `json:"cur_mib,omitempty"` // current memory (the balloon's actual), native libvirt tier
-	IPs       []string    `json:"ips,omitempty"`
-	Agent     *GuestAgent `json:"agent,omitempty"`      // qemu-guest-agent reachability (native libvirt tier only)
-	Hauntty   *GuestBin   `json:"hauntty,omitempty"`    // hauntty found inside the guest, when one was looked for
-	Deployed  bool        `json:"deployed,omitempty"`   // this census wrote its build into the guest (--deploy)
-	NestedVia string      `json:"nested_via,omitempty"` // "session" | "guest-agent" — how Nested was obtained
+	Name   string   `json:"name"`
+	UUID   string   `json:"uuid,omitempty"` // libvirt domain UUID — the fleet-unique key
+	State  string   `json:"state"`          // "running", "shut off", "paused", ...
+	VCPU   int      `json:"vcpu,omitempty"`
+	MemMiB uint64   `json:"mem_mib,omitempty"` // maximum memory
+	CurMiB uint64   `json:"cur_mib,omitempty"` // current memory (the balloon's actual), native libvirt tier
+	IPs    []string `json:"ips,omitempty"`
+	// GuestHasGPU and GuestGPUType are hypervisor facts, read from
+	// the domain's definition and never from inside the guest, with the GPU
+	// census (--health). GuestHasGPU is "yes" when the definition names a
+	// display-class PCI card whole or a mediated device of one, "no" when its
+	// host devices were read and name none, and empty when they were not
+	// read: unread is never "no". The definition is what counts, running or
+	// not (State says which). GuestGPUType has one entry per such device:
+	// the card's name where a driver on the host names that vendor:device
+	// id, else "<vendor>:<device>"; for a mediated device its mdev type.
+	GuestHasGPU  string      `json:"guest_has_gpu,omitempty"`
+	GuestGPUType []string    `json:"guest_gpu_type,omitempty"`
+	Agent        *GuestAgent `json:"agent,omitempty"`      // qemu-guest-agent reachability (native libvirt tier only)
+	Hauntty      *GuestBin   `json:"hauntty,omitempty"`    // hauntty found inside the guest, when one was looked for
+	Deployed     bool        `json:"deployed,omitempty"`   // this census wrote its build into the guest (--deploy)
+	NestedVia    string      `json:"nested_via,omitempty"` // "session" | "guest-agent" — how Nested was obtained
 	// NestedTier names what answered inside the guest when Nested came over
 	// the guest agent. "guest-binary": a hauntty in the guest ran
 	// its own census (one already there, or the one --deploy just placed:

@@ -90,6 +90,11 @@ type eachResult struct {
 	// session), and WaitedMS how long it waited before it started.
 	QueuedBehind int   `json:"queued_behind,omitempty"`
 	WaitedMS     int64 `json:"waited_ms,omitempty"`
+
+	// notRunning: there is no exit code (no rc, or a negative one), and it is
+	// known that the command was never sent, never ran or has ended. Without
+	// it a row with no exit code may still be running.
+	notRunning bool
 }
 
 func (r *eachResult) ok() bool {
@@ -506,6 +511,7 @@ func runOnSessionOnce(t eachTarget, job eachJob, pol inlinePolicy) (eachResult, 
 	conn, err := protocol.DialDaemonTimeout(t.Sock, 2*time.Second)
 	if err != nil {
 		r.ErrorCode, r.Error, r.Hint = "session_unreachable", fmt.Sprintf("session %s: daemon went away: %v", ref, err), connectHint(ref)
+		r.notRunning = true
 		return r, notDelivered(err)
 	}
 	defer conn.Close()
@@ -522,6 +528,7 @@ func runOnSessionOnce(t eachTarget, job eachJob, pol inlinePolicy) (eachResult, 
 	// a retry cannot run anything twice.
 	if err := probeDaemon(enc, dec); err != nil {
 		r.ErrorCode, r.Error, r.Hint = "session_unreachable", fmt.Sprintf("session %s: %v (the command was not sent)", ref, err), connectHint(ref)
+		r.notRunning = true
 		return r, err
 	}
 	// ---- the command is sent below: no failure from here on is retried ----
@@ -546,6 +553,7 @@ func runOnSessionOnce(t eachTarget, job eachJob, pol inlinePolicy) (eachResult, 
 	if ack.Op == protocol.OpError {
 		if ack.ErrorCode == "session_busy" {
 			r.ErrorCode, r.Error, r.Seq = "session_busy", ack.Error, ack.QueuedBehind
+			r.notRunning = true
 			r.Hint = fmt.Sprintf("hauntty wait -s %s --seq %d; or re-run with --queue", ref, ack.QueuedBehind)
 			return r, nil
 		}
@@ -599,6 +607,7 @@ func runOnSessionOnce(t eachTarget, job eachJob, pol inlinePolicy) (eachResult, 
 	if done.Error != "" {
 		r.Error = done.Error
 	}
+	r.notRunning = rc < 0 && protocol.SaysNeverRan(done.Error)
 
 	conn.SetDeadline(time.Now().Add(30 * time.Second))
 	out, offset, errLines := inlineStreams(enc, dec, t.Info.SID, r.Seq, done.StdoutLines, done.StderrLines, pol)
@@ -980,6 +989,7 @@ func runOnGuestOnce(label, sock, sid, vm string, job eachJob, pol inlinePolicy) 
 	conn, err := protocol.DialDaemonTimeout(sock, 2*time.Second)
 	if err != nil {
 		r.ErrorCode, r.Error = "guest_exec_failed", fmt.Sprintf("dial hypervisor daemon: %v", err)
+		r.notRunning = true
 		return r, notDelivered(err)
 	}
 	defer conn.Close()
@@ -987,6 +997,7 @@ func runOnGuestOnce(label, sock, sid, vm string, job eachJob, pol inlinePolicy) 
 		conn.SetDeadline(time.Now().Add(30 * time.Second))
 		if err := probeDaemon(protocol.NewEncoder(conn), protocol.NewDecoder(conn)); err != nil {
 			r.ErrorCode, r.Error = "guest_exec_failed", fmt.Sprintf("%v (the command was not sent)", err)
+			r.notRunning = true
 			return r, err
 		}
 	}
@@ -1003,6 +1014,12 @@ func runOnGuestOnce(label, sock, sid, vm string, job eachJob, pol inlinePolicy) 
 		// the code guest exec gives it. The command may still be running in
 		// the guest (deadline.go).
 		r.ErrorCode, r.Error, r.TimedOut = "guest_exec_failed", err.Error(), guestTimedOut(err)
+		var ce *codedError
+		if errors.As(err, &ce) {
+			// It was not run, or it ran and only its answer was lost.
+			r.notRunning = ce.Code == protocol.ErrGuestNoBound || ce.Code == protocol.ErrGuestUnpackBound ||
+				ce.Code == protocol.ErrGuestReplyLost || ce.Code == protocol.ErrGuestReplyTooLarge
+		}
 		if r.TimedOut {
 			r.ErrorCode = protocol.ErrGuestDeadline
 		}

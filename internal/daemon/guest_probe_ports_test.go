@@ -142,6 +142,7 @@ func TestProbePortsRefusesAnSSLineItCannotRead(t *testing.T) {
 // reads find nothing here, or this machine's own sockets: only the choice
 // of form is checked).
 func TestProbePortsScriptChoosesTheForm(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}

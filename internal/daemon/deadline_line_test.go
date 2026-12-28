@@ -112,6 +112,7 @@ func TestDeadlineEndsTheCommandLine(t *testing.T) {
 // stays (it ran in the session shell, as any inline command does), and the
 // result reports the directory the shell is in, not the one it was in before.
 func TestDeadlineKeepsTheSessionState(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	dir := testenv.ShortDir(t)
 	marker, expand := markerAt(t)
@@ -141,6 +142,7 @@ func TestDeadlineKeepsTheSessionState(t *testing.T) {
 // it has a process group of its own, out of the command's foreground, and
 // the result names it so the caller can wait on it or end it.
 func TestDeadlineLeavesBackgroundJobsAndNamesThem(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	marker, expand := markerAt(t)
 
@@ -172,6 +174,7 @@ func TestDeadlineLeavesBackgroundJobsAndNamesThem(t *testing.T) {
 // must then not say the line was stopped. It says the statements after it
 // ran after the deadline.
 func TestDeadlineOnALineThatTrapsSIGINTSaysItWentOn(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	marker, expand := markerAt(t)
 
@@ -195,6 +198,7 @@ func TestDeadlineOnALineThatTrapsSIGINTSaysItWentOn(t *testing.T) {
 // When such a line goes on with something long, the daemon cannot end it
 // in that shell: it replaces the shell, and says so.
 func TestDeadlineReplacesAShellThatWillNotStop(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	marker, expand := markerAt(t)
 	shell := sess.PID()
@@ -221,6 +225,7 @@ func TestDeadlineReplacesAShellThatWillNotStop(t *testing.T) {
 // nothing of it goes on, even where the session shell itself traps SIGINT
 // (set by an earlier inline command).
 func TestDeadlineOnAScriptIgnoresTheSessionShellsTrap(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	marker, expand := markerAt(t)
 	if d := waitDone(t, runCmd(t, c, sess, 1, `trap 'echo got-int' INT`, false, 10*time.Second), 15*time.Second); d.RC == nil || *d.RC != 0 {
@@ -240,6 +245,7 @@ func TestDeadlineOnAScriptIgnoresTheSessionShellsTrap(t *testing.T) {
 // A command queued behind the stopped one still runs, in its turn: the stop
 // interrupts the session shell without flushing what waits in its terminal.
 func TestDeadlineKeepsTheCommandQueuedBehind(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	marker, expand := markerAt(t)
 	first := runCmd(t, c, sess, 1, expand(`sleep 30; touch {M}`), false, 2*time.Second)
@@ -262,6 +268,7 @@ func TestDeadlineKeepsTheCommandQueuedBehind(t *testing.T) {
 // The wire result of a stop carries the stop's exit code and says how the
 // line ended, in the same words as the corpus line's `ended`.
 func TestDeadlineResultOnTheWire(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	res := runCmd(t, c, sess, 1, `sleep 30; echo after-deadline`, false, 2*time.Second)
 	done := waitDone(t, res, 30*time.Second)

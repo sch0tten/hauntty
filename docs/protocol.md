@@ -113,7 +113,7 @@ the connection ends there, not at its deadline.
 | `spawn` | client → daemon | Create a new parallel session (at most 16 per daemon). Reply: `ok` with the new `sid` and `name` |
 | `wait` | client → daemon | Block until a `pid` exits, a `seq` completes (the reply carries `stdout_lines`, `stderr_lines`, `cwd`), or a file exists or gains a line matching `wait_match` (`wait_file`; reply `state` `exists` or `matched`, the line in `lines`) |
 | `list` | client → daemon | List all sessions (primary first, then by creation time). Reply: `sessions` |
-| `sessions` | daemon → client | Reply to `list`: `sessions[]`, `daemon_version`, `machine_id`, `leases`, `orphaned_since`, `orphan_grace_s`. See [The `list` reply](#the-list-reply) |
+| `sessions` | daemon → client | Reply to `list`: `sessions[]`, `daemon_version`, `machine_id`, `leases`, `orphaned_since`, `orphan_grace_s`, `resident_inventory`. See [The `list` reply](#the-list-reply) |
 | `lease` | client → daemon | Hold a client lease for as long as this connection lives ([ADR-0004](adr/0004-client-leases.md)). Sent by `hauntty lease <sid>`, the ssh forwarder's remote command. One `ok` reply (with `leases`), then the connection stays open; its close drops the lease |
 | `kill` | client → daemon | Kill a session. `sid` is required. Killing the primary session stops the daemon and every session with it. While other sessions live, the daemon refuses that (`error_code: "primary_has_sessions"`) unless the request sets `stop_daemon`, which `hauntty kill --daemon` sends |
 | `input` | client → daemon | Write text to the session's PTY, as given. Reply: `ok` |
@@ -127,11 +127,14 @@ the connection ends there, not at its deadline.
 | `guest-deploy` | client → daemon | Write this daemon's own binary into a guest. Idempotent, sha256-guarded. An `inventory` with `nest_deploy` runs the same mechanics |
 | `guest-push` | client → daemon | Write a file into a guest over its agent |
 | `guest-pull` | client → daemon | Read a file out of a guest over its agent |
-| `ok` | daemon → client | Success reply of an op that has no reply op of its own: `spawn`, `kill`, `input`, `lease`, `push`, `pull`, `guest-push`, `guest-pull` |
+| `guest-ssh-keys` | client → daemon | A guest user's authorized keys through the agent's own `guest-ssh-{get,add,remove}-authorized-keys`, with no guest-exec and no guest-file-* |
+| `ok` | daemon → client | Success reply of an op that has no reply op of its own: `spawn`, `kill`, `input`, `lease`, `push`, `pull`, `guest-push`, `guest-pull`, `guest-ssh-keys` |
 | `error` | daemon → client | The request failed: `error` (text) and, for the failures a client branches on, `error_code`. An op this daemon does not know answers `error: "unknown op: <op>"`, which is how a client recognises a daemon older than the op |
 
-`guest-deploy` and `guest-push` write a file inside a guest, and `guest-exec`
-runs whatever command it is given. `guest-list`, `guest-pull` and an
+`guest-deploy` and `guest-push` write a file inside a guest, `guest-ssh-keys`
+with `ssh_action` add or remove has the agent rewrite a user's
+`~/.ssh/authorized_keys`, and `guest-exec` runs whatever command it is
+given. `guest-list`, `guest-pull` and an
 `inventory` without `nest_deploy` place no file in a guest. When one of them
 runs a hauntty found there, it runs a temporary root-private copy and
 removes it afterwards ([GuestBin](#guestbin)).
@@ -190,6 +193,8 @@ Any of them can answer `error` instead.
 | `data` | bytes | `push`, `guest-push` | The file's contents, base64 on the wire; at most 16 MiB |
 | `mode` | int | `push`, `guest-push` | Permission bits for the file, as a number (`420` is `0644`); absent or `0` = `0644`. `push` refuses a value with any bit above `0777` (setuid, setgid, sticky, or anything else) |
 | `preserve_mode`, `sudo` | bool | `push`, `pull` | See [File transfer](#file-transfer-push-and-pull) |
+| `no_follow` | bool | `push`, `pull`, `guest-push`, `guest-pull` | See [The path itself, and what a file is besides its bytes](#the-path-itself-and-what-a-file-is-besides-its-bytes) |
+| `attrs` | FileAttrs | `push`, `guest-push` | The same |
 | `client` | string | `lease` | See [Leases](#leases) |
 | `vm`, `all_vms`, `dest`, `nest_agent`, `nest_depth`, `no_sudo`, `vm_match`, `guest_parallel`, `nest_deploy`, `nest_tiers`, `facet_kernel`, `facet_health`, `facet_pkgs`, `facet_units` | | the guest ops, `inventory` | See [Request fields of the guest and census ops](#request-fields-of-the-guest-and-census-ops) |
 
@@ -215,7 +220,7 @@ zero, and a reply with no `rc` key reports no exit code.
 | `sessions`, `daemon_version` | SessionInfo[], string | `sessions` | See [The `list` reply](#the-list-reply) |
 | `machine_id`, `leases`, `orphaned_since`, `orphan_grace_s` | string, int, string, int | `sessions`; `leases` and `orphan_grace_s` also on the `ok` reply to `lease` | See [Leases](#leases) |
 | `error` | string | `error`; also `done` and `status` | Human-readable. On `error`: why the request failed. On `done`: why the command ended without a normal exit (deadline, shell exit, wrapper loss). On `status` with `state: "timeout"`: what a `wait` was still waiting for |
-| `error_code` | string | `error` | Machine-readable class. The daemon sends `session_busy` and `seq_used` (`exec`), `no_such_seq` (`wait`), `usage` (`exec`: `timeout_s` or a named `seq` out of range; `wait`: `timeout_s` out of range; `inventory`: a request field failed validation), `primary_has_sessions` (`kill`), `libvirt_absent` (`guest-list`), and for `guest-exec` `guest_deadline`, `guest_unpack_bound`, `guest_reply_too_large`, `guest_channel_broken`, `guest_agent_unavailable`, `guest_no_bound` and `guest_reply_lost` (`protocol.ErrGuest*`; an older daemon sends none). The client sets the others ([json-output.md](json-output.md#error-codes)) |
+| `error_code` | string | `error` | Machine-readable class. The daemon sends `session_busy` and `seq_used` (`exec`), `no_such_seq` (`wait`), `usage` (`exec`: `timeout_s` or a named `seq` out of range; `wait`: `timeout_s` out of range; `inventory`, `guest-ssh-keys`: a request field failed validation), `primary_has_sessions` (`kill`), `libvirt_absent` (`guest-list`), `agent_ssh_disabled` and `guest_reply_too_large` (`guest-ssh-keys`), `file_absent` and `file_denied` (`pull`, `guest-pull`: [File transfer](#file-transfer-push-and-pull)), and for `guest-exec` `guest_deadline`, `guest_unpack_bound`, `guest_reply_too_large`, `guest_channel_broken`, `guest_agent_unavailable`, `guest_no_bound` and `guest_reply_lost` (`protocol.ErrGuest*`; an older daemon sends none). A failed `guest-pull` or `guest-ssh-keys` carries `guest_channel_broken` or `guest_agent_unavailable` too, where that is why. The client sets the others ([json-output.md](json-output.md#error-codes)) |
 | `prompt` | string | `prompt` | A fixed text, `process waiting for terminal input (detected via /proc)`. The daemon reports that the command waits, not what it asked; `peek` shows it ([Peek](#peek)) |
 | `cpu` | number | `status` | Estimated CPU use of the command's foreground process group, percent |
 | `io_bytes` | int | `status` | Bytes read plus bytes written by the foreground group |
@@ -224,7 +229,7 @@ zero, and a reply with no `rc` key reports no exit code.
 | `background_pids` | int[] | `status`, `done` | PIDs of the `&` jobs the command left running |
 | `health` | HealthInfo | `health` | See [Host telemetry](#host-telemetry-health-and-capabilities) |
 | `capabilities` | Capabilities | `capabilities` | See [Capabilities](#capabilities) |
-| `inventory` | InventoryInfo | `inventory` | See [census.md](census.md#inventory-result-schema). Since 0.11.4 it may carry `collected` (the parts a narrowed census read; never on this op's own reply), `ports[].origin` (what started each listener), and on each container `restarts`, `restart_policy`, `exit_code`, `started_at`, `finished_at` and `networks[]` (the runtime's inspect: [Restarts, exit status and addresses](census.md#restarts-exit-status-and-addresses)), with a `containers/state` source where some could not be inspected. An older daemon's reply has none of them: a client takes their absence for "not read" |
+| `inventory` | InventoryInfo | `inventory` | See [census.md](census.md#inventory-result-schema). Since 0.11.4 it may carry `collected` (the parts a narrowed census read; never on this op's own reply), `ports[].origin` (what started each listener), and on each container `restarts`, `restart_policy`, `exit_code`, `started_at`, `finished_at` and `networks[]` (the runtime's inspect: [Restarts, exit status and addresses](census.md#restarts-exit-status-and-addresses)), with a `containers/state` source where some could not be inspected. An older daemon's reply has none of them: a client takes their absence for "not read". With `facet_health`, on a hypervisor, each `vms[]` entry may also carry `guest_has_gpu` and `guest_gpu_type`, and `sources[]` an entry for the area `vms/gpu`, which carries `age_s` when a daemon started with `--resident-inventory` served domain definitions from its memory ([Guest GPU facts](census.md#guest-gpu-facts-and-the-resident-inventory)); a daemon that predates them sends none, which again reads as "not read" |
 | `file` | FileInfo | `ok` reply to `push`, `pull`, `guest-push`, `guest-pull` | See [FileInfo](#fileinfo) |
 | `data` | bytes | `ok` reply to `pull`, `guest-pull` | The file's contents, base64 on the wire |
 | `queued_behind`, `busy_for_s`, `redactions`, `timed_out` | int, number, int, bool | `ack`, `error`, `done` | See [Exec, busy sessions and output masks](#exec-busy-sessions-and-output-masks) |
@@ -290,6 +295,7 @@ nothing else: a command's output appears there when the command ends.
 | `daemon_version` | string | The version of the binary the running daemon executes. It differs from the binary deployed on the host until the daemon restarts, which is how `list` and `connect` detect version skew |
 | `machine_id` | string | The daemon host's identity; see [Leases](#leases) |
 | `leases`, `orphaned_since`, `orphan_grace_s` | int, string, int | The daemon's lease state; see [Leases](#leases) |
+| `resident_inventory` | bool | The daemon was started with `--resident-inventory`. It says what was asked, not that a poller runs (none starts on a host with no libvirt socket). A restart by `upgrade` or `connect --upgrade` starts the new daemon with it unless the call says `--resident-inventory=false`. Absent = not asked, or a daemon that predates the field |
 
 ### SessionInfo
 
@@ -333,7 +339,7 @@ Design: [ADR-0004](adr/0004-client-leases.md).
 |---|---|---|
 | `client` | `lease` request | Who holds it, informational: `user@remotehost via <ssh client ip>` |
 | `leases` | `lease` reply, `list` | Client leases currently held by the daemon. `0` (the key is then absent) = orphaned |
-| `orphaned_since` | `list` | RFC3339. The later of "last lease dropped" and "last client activity" (below); absent while a lease is held. Reaping begins `orphan_grace_s` after it |
+| `orphaned_since` | `list` | RFC3339. The later of "last lease dropped" and "last client activity" (below); absent while a lease is held. It is never earlier than the moment the daemon's socket was published, so a client has the whole grace to arrive. Reaping begins `orphan_grace_s` after it |
 | `orphan_grace_s` | `lease` reply, `list` | The daemon's grace in seconds, 300 by default. Absent = reaping disabled |
 | `machine_id` | `list` | The daemon host's identity (`/etc/machine-id`; on macOS the hardware UUID). It lets a client tell two daemons on one machine (two users) from two machines, so that a guest sweep visits a machine's guests once |
 | `last_active` | every `sessions[]` row | RFC3339. Last `exec` or `input` on that session, or its creation time |
@@ -343,11 +349,19 @@ Session-targeted ops (`exec`, `input`, `spawn`, `read`, `poll`, `peek`,
 `guest-push` and an `inventory` with `nest_deploy`, count as client activity
 for the orphan clock. `list`, `lease`, `health`, `capabilities`,
 `guest-list`, `guest-pull` and an `inventory` without `nest_deploy` do not.
+`guest-ssh-keys` counts for `add` and `remove`, and not for `get`.
 Nor does a request the daemon refuses before it acts: an op it does not
 know, a `sid` that names no session of its own, an `exec` or `wait` whose
 `timeout_s` is out of range, or an `inventory` whose options are not valid.
 A request a handler refuses later, for the state of the host (a busy
 session, a guest that does not answer), has counted.
+
+What the daemon does by itself is never client activity. A daemon started
+with `hauntty daemon --resident-inventory` reads libvirt every
+`--resident-interval` (60 s by default, 10 s at least) with no request in
+flight ([the resident inventory](security-model.md#the-resident-inventory));
+a pass holds no lease and does not move `orphaned_since`, so such a daemon
+is reaped like any other.
 
 ## Exec, busy sessions and output masks
 
@@ -367,6 +381,12 @@ Shell death (`done` with `rc: -1` and no `timed_out`) is reported only when
 the shell process has exited, as seen by the goroutine that waits on it. A
 `/proc` sample that looks like death (`tpgid -1`, a failed stat read) on a
 live shell is logged and ignored: a sample alone never restarts a shell.
+
+Of a command that ended with `rc: -1` the daemon knows only in some cases that
+nothing of it runs: the shell never ran it. The `error` then contains `never
+started; nothing was interrupted`, `withdrawn and never ran` or `the command
+did not run` (`protocol.SaysNeverRan`). In every other case a process of the
+command that ignores the hangup, or left the session, can outlive the shell.
 
 ## Reading a long stream
 
@@ -421,6 +441,14 @@ its mode and renames it into place, so a reader never sees a partial file.
 `pull` reads only a regular file: a directory, a FIFO, a device or a socket
 is refused, and the decision is made on the opened descriptor.
 
+A failed `pull` or `guest-pull` says in `error_code` which of two errnos it
+met: `file_absent` (ENOENT) or `file_denied` (EACCES or EPERM). A failure
+with neither code says nothing about whether the file is there. The guest
+agent has no field for the errno: the daemon takes it from the agent's open
+error, only when the message ends in its fixed form with this path. An older
+daemon sends neither code; `ensure` then reads the same fixed forms from the
+message (`protocol.HostPullErrno`, `protocol.AgentOpenErrno`).
+
 ### FileInfo
 
 | Field | Type | Meaning |
@@ -429,6 +457,36 @@ is refused, and the decision is made on the opened descriptor.
 | `size` | int | Bytes |
 | `mode` | int | Permission bits as a number: `420` is `0644` (JSON has no octal) |
 | `sha256` | string | Hex digest of the contents. The client compares it with its own bytes before reporting success |
+| `attrs` | FileAttrs | Only on a pull with `no_follow`: a regular file is at the path, and this is its owner, group and mode |
+| `link` | string | Only on a pull with `no_follow`: the path is a symlink, and this is its target. No `data` |
+| `absent` | bool | Only on a pull with `no_follow`: nothing is at the path. No `data`, and no error |
+| `no_keep` | string | Only on a `pull` with `no_follow`, beside `attrs`: why this daemon's account could not give a new file these attributes. Absent = it can |
+
+### The path itself, and what a file is besides its bytes
+
+`ensure` and `undo` rewrite files and put them back, so they ask what is at
+the path itself. Nothing else sends these fields; without them the four ops
+do what is described above.
+
+| Request | With the field |
+|---|---|
+| `pull`, `guest-pull` with `no_follow` | A symlink is reported (`link`) and not read; a missing path is an answer (`absent`) and not an error; a regular file comes with `attrs`. Only the last part of the path is looked at: a symlinked directory on the way is followed |
+| `push`, `guest-push` with `no_follow` | A destination that is a symlink is refused. The look comes just before the rename and is not one step with it |
+| `push`, `guest-push` with `attrs` | The temporary file gets exactly this owner, group and mode before it is renamed into place, or nothing is written. `mode` and `preserve_mode` do not apply. `push` refuses a mode above `0777`, an owner that is not its account (unless it is root), and a group the account is not in; `guest-push` takes a mode up to `07777` |
+
+FileAttrs is `uid`, `gid` and `mode` (numbers; `mode` is the whole mode,
+`07777`), and in an answer `owner`, `user:group` by the machine's own names,
+for reading only.
+
+In a guest both need `guest-exec`. Where the agent refuses it, a `guest-pull`
+returns the bytes without `attrs`, with the reason in `guest.note`, and a
+`guest-push` with either field is refused: nothing is written in place.
+
+A daemon that predates the fields drops them from a request. Its pull then
+answers as to any pull: it reads through a symlink, and a missing path is an
+error. So a pull that asked with `no_follow` and got none of `attrs`,
+`link` and `absent` did not look at the path. The client takes that as not
+read, never as a statement about the file, and sends no push there.
 
 What `push --json` and `pull --json` print is shaped by the client:
 [json-output.md](json-output.md#client-side---json-shapes).
@@ -650,14 +708,36 @@ directory or environment.
 | `guest-list` | none required; optionally `vm_match`, `guest_parallel` | `guest-list` | `guests`, and `vm_match`, `vms_filtered`, `fanout` |
 | `guest-exec` | `vm`, `cmd`, `timeout_s` | `guest-exec` | `guest` |
 | `guest-deploy` | `vm` or `all_vms`, `dest`; optionally `guest_parallel`, and `vm_match` to narrow `all_vms` | `guest-deploy` | `guest_results`, and `fanout` |
-| `guest-push` | `vm`, `path`, `data`, `mode` | `ok` | `guest` (and `file`) |
-| `guest-pull` | `vm`, `path` | `ok` | `guest` (and `file`, `data`) |
+| `guest-push` | `vm`, `path`, `data`, `mode`; optionally `no_follow`, `attrs` | `ok` | `guest` (and `file`) |
+| `guest-pull` | `vm`, `path`; optionally `no_follow` | `ok` | `guest` (and `file`, `data`) |
+| `guest-ssh-keys` | `vm`, `ssh_action`, `ssh_user`; `ssh_keys` for add and remove | `ok` | `guest` (its `ssh_keys`) |
 
 Any failure answers `op: "error"` with `error`.
 
+`guest-ssh-keys` reads `guest-info` first and uses the agent's ssh calls
+only when it lists them enabled (`guest-ssh-get-authorized-keys`, and the
+add or remove asked for); otherwise it is refused with `error_code:
+"agent_ssh_disabled"`, and nothing is sent. `add` passes `reset: false`, so
+the keys already there stay. Whatever the action, the user's keys are read
+back after it, and `guest.ssh_keys` is what the guest has, not what was
+asked. A user with no `authorized_keys` file has an empty list (the key is
+then absent); a user the guest does not know is an error. The agent gives
+both an untyped error, so the first is recognised by its whole message, and
+from an agent that words it otherwise (a translated one) it stays an error.
+A reply over 256 KiB is refused with `guest_reply_too_large` before it is
+decoded, never cut: a key missing from a cut list would read as not there.
+The agent's call has no argument that bounds it, so the reply has crossed
+the agent channel by then
+([security model](security-model.md#stated-changes-hauntty-ensure)). The
+request is checked before libvirt is opened: `ssh_action` is `get`, `add`
+or `remove`; `ssh_user` is a user name (`^[a-z_][a-z0-9_.-]{0,31}$`);
+`ssh_keys` is empty for `get` and holds 1 to 64 public key lines otherwise
+(a type, base64 and a comment; a private key is refused).
+
 `guest-push` renames the file into place with `guest-exec`. In a guest whose
 agent has file I/O but refuses `guest-exec`, the file is written in place,
-not atomically, with the agent's default mode, and `guest.note` says so.
+not atomically, with the agent's default mode, and `guest.note` says so. A
+request with `no_follow` or `attrs` is refused there instead.
 
 ### Request fields of the guest and census ops
 
@@ -676,6 +756,9 @@ not atomically, with the agent's default mode, and `guest.note` says so.
 | `facet_health` | bool | `inventory` | `--health`: the machine's health line (`health`) and the host-first GPU census (`gpus`), in every machine of the census. A daemon that does not know the field returns the census without them and the client says so (`--health: not collected — …`) |
 | `facet_pkgs` | string[] | `inventory` | Report these packages (`packages`); exact names, `^[a-z0-9][a-z0-9+._:-]*$` |
 | `facet_units` | string[] | `inventory` | Always report these system units, whatever their state |
+| `ssh_action` | string | `guest-ssh-keys` | `get`, `add` or `remove` |
+| `ssh_user` | string | `guest-ssh-keys` | The guest user whose authorized keys these are |
+| `ssh_keys` | string[] | `guest-ssh-keys` (`add`, `remove`) | Public key lines, one key each |
 | `nest_tiers` | string[] | `inventory` (with `nest_agent`) | The guest tiers the census may use: `guest-binary`, `shell-probe`, `agent-info`; empty = all, in that order. `nest_deploy` with `guest-binary` excluded is refused |
 
 `cmd` and `timeout_s` keep their `exec` meanings on `guest-exec` (`timeout_s`
@@ -689,7 +772,7 @@ reach has no working directory to resolve one against.
 | Field | Type | Present on | Meaning |
 |---|---|---|---|
 | `guests` | GuestInfo[] | `guest-list` | Every domain the daemon can see, in name order |
-| `guest` | GuestResult | `guest-exec`, `guest-push`, `guest-pull` | The single operation's outcome |
+| `guest` | GuestResult | `guest-exec`, `guest-push`, `guest-pull`, `guest-ssh-keys` | The single operation's outcome |
 | `guest_results` | GuestResult[] | `guest-deploy` | One entry per guest touched. The order is stable: the target as named, or domain-name order under `all_vms`. It is never scheduling order, although the guests are written concurrently |
 | `vm_match` | string[] | `guest-list` | The globs the daemon applied, in canonical (sorted) form. This echo tells a client the list is already narrowed. Absent from a daemon that ignored the field |
 | `vms_filtered` | int | `guest-list` | Domains the globs left out |
@@ -789,6 +872,7 @@ The outcome of one guest-agent operation. `transport` is always
 | `deployed` | bool | only if true | `guest-deploy`: bytes were moved. False with `rc: 0` means already current, the idempotent success |
 | `skipped` | bool | only if true | `guest-deploy` with `all_vms`: this guest cannot accept a binary, and that is not a failure of the run |
 | `note` | string | when there is one | Plain-language detail, e.g. `"already current — no bytes moved"` |
+| `ssh_keys` | string[] | `guest-ssh-keys` | The user's authorized keys as the agent reads them after the call |
 
 [FileInfo](#fileinfo) is the object `push` and `pull` return. On `guest-push`
 and `guest-pull` the daemon repeats it in the top-level `file` field, and the
@@ -1015,6 +1099,8 @@ threshold, and every release from 0.11.4 on is above all of them.
 | sends no `libvirt_absent` | by what it sends | a host without libvirt is recognised by the words "no libvirt socket found" |
 | ignores `vm_match`, `guest_parallel` and the census facets | by version, and by the census's echo of `vm_match` | the client narrows guest lists itself, sends one request per guest for `guest deploy --vm-match`, and refuses a filtered census it cannot enforce (`vm_match_unenforceable`) or that comes back unfiltered (`vm_match_not_applied`); a `--health` census says the facet was not collected |
 | does not know the `guest-*` ops | by what it sends | the op fails with `unknown op`; the daemon must be restarted onto a current build |
+| does not know `no_follow` and `attrs` | by what it sends | `ensure` changes no file on that host or in its guests (`cannot apply`), and `undo` restores none there; both need a restart onto a current build |
+| does not know `guest-ssh-keys` | by what it sends | `ensure`'s ssh-key recipe takes its shell form for that hypervisor's guests (`via=shell` in the plan); the agent route needs a restart onto a current build |
 
 A census saved by an older build reads the same way: a census with no
 `units` area reports units and Kubernetes as a blind spot, and `--diff`

@@ -212,7 +212,7 @@ func (c *Controller) onDeadline(h *commandHandle, cmdDir string) {
 		log.Printf("hard timeout (%.0fs) for seq %d while queued; withdrawn, nothing interrupted", secs, h.Seq)
 		c.closeUnfinished(h, cmdDir, closing{
 			how: endedWithdrawn, timedOut: true, wrapperWillFinish: true,
-			msg: fmt.Sprintf("hard timeout: the command waited %.0fs behind another command on this session and never started; nothing was interrupted", secs),
+			msg: fmt.Sprintf("hard timeout: the command waited %.0fs behind another command on this session and %s", secs, protocol.NeverStarted),
 		})
 		return
 	}
@@ -222,7 +222,7 @@ func (c *Controller) onDeadline(h *commandHandle, cmdDir string) {
 	case stopNotStarted:
 		c.closeUnfinished(h, cmdDir, closing{
 			how: endedWithdrawn, timedOut: true, wrapperWillFinish: true,
-			msg: fmt.Sprintf("hard timeout: the session shell had not started the command when its %.0fs deadline passed; it was withdrawn and never ran, nothing was interrupted", secs),
+			msg: fmt.Sprintf("hard timeout: the session shell had not started the command when its %.0fs deadline passed; it was %s, nothing was interrupted", secs, protocol.NeverRan),
 		})
 		return
 	case stopNoShell:
@@ -366,7 +366,7 @@ func (c *Controller) neverStarted(h *commandHandle, cmdDir string, status *Comma
 	h.Session.reloadWrapper()
 	c.closeUnfinished(h, cmdDir, closing{
 		how: endedNotStarted,
-		msg: "the session shell did not run this command: its exec wrapper was missing or the command line was lost to an interrupt. The wrapper has been loaded again; the command did not run and can be sent again",
+		msg: "the session shell did not run this command: its exec wrapper was missing or the command line was lost to an interrupt. The wrapper has been loaded again; " + protocol.DidNotRun + " and can be sent again",
 	})
 	return true
 }
@@ -452,7 +452,7 @@ func (c *Controller) onShellReplaced(h *commandHandle, cmdDir string) {
 	}
 	c.closeUnfinished(h, cmdDir, closing{
 		how: endedNotStarted,
-		msg: "the session shell exited while this command was waiting behind another one; the command did not run. The shell was reset — cwd and environment are lost",
+		msg: "the session shell exited while this command was waiting behind another one; " + protocol.DidNotRun + ". The shell was reset — cwd and environment are lost",
 	})
 }
 

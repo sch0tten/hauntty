@@ -106,6 +106,7 @@ func TestE2E(t *testing.T) {
 	s.run("json/stdout-is-one-document", caseFrontJSONPure)
 	s.run("run/fleet-deadline-names-late-machine", caseRunFleetDeadline)
 	s.run("run/change-verify-changed-fill", caseRunChangeVerify)
+	s.run("ensure/plan-rehearse-rollout-undo", caseEnsureFlow)
 
 	// What hauntty leaves in a home directory, asked and unasked.
 	s.run("guide/local-addendum", caseGuideAddendum)
@@ -119,6 +120,7 @@ func TestE2E(t *testing.T) {
 
 	// These restart daemons, so they come last.
 	s.run("lease/orphan-reap", caseLease)
+	s.run("resident/no-libvirt-no-poller", caseResidentNoLibvirt)
 	s.run("skew/list-and-connect-report", caseSkewReport)
 	s.run("skew/connect-upgrade", caseSkewConnectUpgrade)
 	s.run("skew/fleet-upgrade-yes", caseSkewFleetUpgrade)

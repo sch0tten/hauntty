@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"net"
+	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,11 +28,46 @@ func reapListUntil(t *testing.T, h *routeHost, what string, ok func(protocol.Res
 	}
 }
 
+// reapGate holds back a reap that the reaper has decided on, for a test that
+// has to look at a daemon with a short grace before it goes: how soon the
+// test's own goroutines run is the machine's business and not the daemon's.
+// wait goes into Daemon.reapDecided and blocks there until release is called
+// or the test ends. The decision itself is the daemon's, on its own clock, and
+// so is the re-check after it: a held reap is still called off by activity.
+func reapGate(t *testing.T) (wait, release func()) {
+	open := make(chan struct{})
+	var once sync.Once
+	release = func() { once.Do(func() { close(open) }) }
+	t.Cleanup(release)
+	return func() { <-open }, release
+}
+
+// The grace is the time a client has to arrive, so it starts when the
+// daemon's socket is there to be reached and not when the daemon was made:
+// what the start itself took (a shell on a loaded host takes seconds) is not
+// taken from the client.
+func TestTheGraceStartsWhenTheDaemonCanBeReached(t *testing.T) {
+	made := time.Now().Add(-2 * time.Hour)
+	h := routeStartWith(t, time.Hour, func(d *Daemon) {
+		d.leasesInit(made) // as if the start had taken two hours
+	})
+	_, idle := h.d.leaseState()
+	if sock, err := os.Lstat(h.link); err != nil {
+		t.Fatal(err)
+	} else if idle.Before(sock.ModTime()) {
+		t.Errorf("the orphan clock started at %s, before the socket was published at %s", idle, sock.ModTime())
+	}
+	if h.d.reapTick(time.Now()) {
+		t.Error("a daemon that had only just become reachable was reaped: its start was counted against the grace")
+	}
+}
+
 // A lease is a connection: it is acknowledged once with the number of leases
 // held, counted by list for as long as it stays open, and dropped when its
 // holder goes away. The daemon is orphaned again only when the LAST one
 // drops, and from that moment, not from when it was first started.
 func TestLeaseOverTheSocketIsHeldByTheConnection(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, time.Hour)
 
 	first := h.dial(t)
@@ -216,11 +253,14 @@ func TestSecondLeaseKeepsTheDaemonLeased(t *testing.T) {
 // and its shell behind. Driven by the real reaper loop, so it takes one tick.
 func TestUnleasedDaemonReapsItselfAndStops(t *testing.T) {
 	stopped := make(chan struct{})
+	var looked func()
 	h := routeStartWith(t, 50*time.Millisecond, func(d *Daemon) {
 		d.exitFn = func() { d.Shutdown(); close(stopped) }
 		d.reaperTick = 100 * time.Millisecond
+		d.reapDecided, looked = reapGate(t)
 	})
 	pid := h.routeSessions(t)[h.primary].PID
+	looked()
 
 	select {
 	case <-stopped:

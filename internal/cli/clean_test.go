@@ -3,9 +3,11 @@ package cli
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/sch0tten/hauntty/internal/protocol"
 )
@@ -148,6 +150,39 @@ func TestCleanCommandReport(t *testing.T) {
 	stdout, _, err := runCLI(t, "clean")
 	if err != nil || !strings.HasSuffix(stdout, "removed 1 stale socket(s), 1 active session(s) remaining\n") || !strings.Contains(stdout, "removed stale socket: "+sid) {
 		t.Errorf("one live, one stale: %q, %v", stdout, err)
+	}
+}
+
+// The harness gate's records are files with a week's grace and no one to
+// remove them: a session that ended leaves its record behind, so `clean` is
+// where it goes. A fresh one stays, and the cleanup says nothing about either:
+// a record is not a session the operator can reap.
+func TestCleanRemovesGateRecordsOlderThanAWeek(t *testing.T) {
+	dir := useStateDir(t)
+	onlySockets(t)
+	if _, err := claimBrief("old"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claimBrief("fresh"); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	gone := mustRecordPath(t, "old")
+	if err := os.Chtimes(gone, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if stdout, _, err := runCLI(t, "clean"); err != nil || stdout != "no sessions found\n" {
+		t.Fatalf("nothing to reap: %q, %v", stdout, err)
+	}
+	if _, err := os.Lstat(gone); !os.IsNotExist(err) {
+		t.Errorf("a gate record of 8 days survived `clean`: %v", err)
+	}
+	if _, err := os.Lstat(mustRecordPath(t, "fresh")); err != nil {
+		t.Errorf("`clean` removed a gate record of today: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, gateDirName)); err != nil {
+		t.Errorf("the records' directory went with one record: %v", err)
 	}
 }
 

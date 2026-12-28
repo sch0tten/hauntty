@@ -8,7 +8,7 @@ Three texts are compiled into the binary:
 | Command | Size | Use |
 |---|---|---|
 | `hauntty guide` | 3.5 KiB | The brief. Put this one in an agent's context: whatever is in context is re-read on every later turn. |
-| `hauntty guide --contract` | about 120 KiB | The contract: every rule, stated once ([source](../internal/cli/guide_contract.md)). |
+| `hauntty guide --contract` | about 130 KiB | The contract: every rule, stated once ([source](../internal/cli/guide_contract.md)). |
 | `hauntty guide --full` | this document | The manual. Read the section you need. |
 
 Printing any of the three writes the time to `~/.hauntty/guide-read`; for
@@ -30,18 +30,20 @@ prints it.
   [getting it](#getting-and-updating-hauntty), [the lifecycle](#the-lifecycle),
   [`-s`](#addressing-a-session--s),
   [recovering sessions](#losing-and-recovering-sessions),
-  [a site's own rules](#a-sites-own-rules-guidelocalmd)
+  [a site's own rules](#a-sites-own-rules-guidelocalmd),
+  [with a hook](#with-a-hook)
 - **Running commands**: [`exec`](#exec-and-its-result), [scripts](#scripts),
   [secrets](#secrets), [long-running work](#long-running-and-background-work),
   [`wait`](#waiting-wait), [`exec --each`](#one-command-many-targets-exec---each),
-  [files](#files-push-and-pull)
+  [files](#files-push-and-pull), [a stated change: `ensure`](#a-stated-change-ensure)
 - **What hosts run**: [health](#host-health-and-capabilities),
   [answers and changes](#answers-and-changes-the-front-door),
   [the census](#the-census-inventory),
   [a fleet census](#a-fleet-census-in-one-call),
   [containers: crash loops, addresses](#containers-crash-loops-exit-status-addresses-exposure),
   [`--health`](#health-and-gpus-in-the-census---health),
-  [`kernel`](#kernel-errors-kernel), [`logs`](#container-logs-logs)
+  [`kernel`](#kernel-errors-kernel), [`logs`](#container-logs-logs),
+  [server hardware from the BMC](#server-hardware-from-the-bmc-bmc)
 - **Guests without SSH**: [`hauntty guest`](#the-guest-transport-hauntty-guest)
 - **Operations**: [upgrades](#upgrades), [failure modes](#failure-modes),
   [worked examples](#worked-examples),
@@ -244,6 +246,41 @@ on that machine. The contract ("Site-local rules") says when it is accepted;
 a file that is not is reported on stderr with the fix, for example `it is
 writable by group or others (mode 0664); run: chmod go-w guide.local.md`.
 What a site adds is re-read every turn, like the brief, so keep it short.
+
+---
+
+## With a hook
+
+`hauntty hook claude` is the gate an agent harness runs itself, on the
+PreToolUse event for a `Bash` command and on the SessionStart event for a
+compaction or a clear. It reads the command as text and answers in the
+harness's own hook format: a refusal with the brief's rule, the pipeline it
+refused and the call to run instead; a one-line note for what the text cannot
+decide; or nothing. It does not rewrite the command, it fails open, and it
+brings the brief to a session that has not seen it — once, and again after a
+compaction. What it refuses, notes and delivers is the contract's, in "The
+harness gate". Nothing it writes holds the command's text.
+
+```bash
+hauntty hook claude --print-settings
+```
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "hauntty hook claude"}]}
+    ],
+    "SessionStart": [
+      {"matcher": "compact|clear", "hooks": [{"type": "command", "command": "hauntty hook claude"}]}
+    ]
+  }
+}
+```
+
+`--print-settings` prints that stanza and reads nothing. hauntty never writes
+a harness's configuration: where the stanza goes, and beside which other
+hooks, the site decides. `hook claude` is the only adapter built.
 
 ---
 
@@ -591,6 +628,453 @@ The target grammar, where an answer comes from, what `run` guarantees, the
 proof, the references and the baseline are rules, in the contract,
 "Answers and changes".
 
+## A stated change: `ensure`
+
+**Experimental**: run on one site's lab machines; other systems may behave differently
+([validation](validation.md#stated-changes-ensure-undo)).
+
+`run --change` sends one command and proves it with a query. `ensure` takes
+the state you want instead: a plan, a rehearsal on one machine, a roll-out
+that starts with that machine, a proof per machine, and an undo. The
+procedure comes first; [the reference](#the-reference-of-ensure-and-undo) has every form,
+default and refusal.
+
+The three rules of a stated change, in the contract's words:
+
+- NEVER SHIP TO A COHORT WHAT WAS NOT REHEARSED ON ITS CANARY: plan with
+  `hauntty ensure`, `--rehearse` on the plan, then `--yes`.
+- ALWAYS VALIDATE BEFORE RELOAD: the daemon's own syntax check
+  (`rsyslogd -N1`, `nginx -t`, `sshd -t`) before anything reloads it.
+- ALWAYS STATE WHAT THE PROOF DOES NOT SHOW: `not-shown` in a spec,
+  `--not-shown` with the flags.
+
+### Reason on one machine, then write the change down
+
+Work out the change by hand on one machine first (`hauntty run web01
+--read-only '…'`): what tells you a machine is already right (the check),
+what makes it right, what the daemon's own syntax check is, how to take it
+back. Then state it, in one of three ways:
+
+```bash
+hauntty ensure --recipes                                       # the recipes, about 1 KiB, nothing contacted
+hauntty ensure 'hv1/*' 'sched=none'                            # a recipe: block devices' I/O scheduler
+hauntty ensure 'hv1/*' 'ssh-key ops' --stdin-file ops.pub      # a public key for a user
+hauntty ensure 'hv1/*' 'sysctl vm.swappiness=10' --persist     # now, and after a reboot
+hauntty ensure 'hv1/*' --spec syslog-remote.change             # a spec of your own (below)
+hauntty ensure web01 --check 'test -f /etc/x.flag' --apply 'touch /etc/x.flag' \
+  --undo 'rm -f /etc/x.flag' --not-shown 'that the service looks for the file'
+```
+
+A check exits 0 when the machine is already right, 125 when the change
+cannot apply there (with the reason on its last line), 126 or 127 when it
+could not be run, anything else when it would change. `sched=noop` on a current kernel is 125 with `no noop on
+this kernel (current kernels call it none): ask for sched=none`: the offered
+list is read from each device, and a name is never translated for you.
+
+### The worked example: remote syslog, for good
+
+The request: every machine of the fleet sends its syslog to the log server
+192.0.2.4, and keeps doing it after a reboot. An ssh loop would write the
+file and restart rsyslog everywhere; it would not check the syntax before
+the restart, would not say which machines already had it, and would leave
+no record of what each file was before. The change spec
+(`internal/cli/testdata/ensure/syslog-remote.change` in the source):
+
+```text
+hauntty change 1
+# Every syslog message of the fleet to the log server, over TCP, for good.
+name      syslog-remote
+intent    forward every syslog message to the log server 192.0.2.4 over TCP, and keep doing it after a reboot
+for       pkg rsyslog version=*
+file      /etc/rsyslog.d/90-hauntty-remote.conf mode=0644 owner=root:root <<END
+# written by hauntty ensure syslog-remote: every message to the log server
+*.* @@192.0.2.4:514
+END
+validate  rsyslogd -N1
+reload    systemctl restart rsyslog
+verify    systemctl is-active --quiet rsyslog && logger -t hauntty-ensure 'syslog-remote: verify'
+persist   file /etc/rsyslog.d/90-hauntty-remote.conf
+persist   unit rsyslog enabled
+not-shown that 192.0.2.4 receives the messages (read its log for the tag hauntty-ensure), and that a queue fills when the server is down
+timeout   1m
+```
+
+`for` is a census query: the machines the change is for (rsyslog installed,
+any version); the others are `not for this change`, never failures. The
+file is the check: its bytes, and the mode and owner this spec names, are
+compared with what is there, so no `check` line is needed. The `validate`
+line is rsyslog's own syntax check, and the change spec is refused without
+one because it reloads. `persist` lines are checked after `verify`.
+
+1. **Plan.** Nothing is changed. The answer is named like any other:
+
+   ```text
+   # hauntty ensure plan syslog-remote spec=sha256:4ec721614549 machines=5 read=4 unread=1 — nothing was changed
+   # intent: forward every syslog message to the log server 192.0.2.4 over TCP, and keep doing it after a reboot
+   [u1] unread 1, not checked (say so) — the domain is shut off: hv1/web-9
+   # [a1] ensure syslog-remote   4 of 5 read [u1]
+   [a1.1] 3 would change os=debian-13 for="pkg rsyslog version=8.2302.0-1 mgr=dpkg"   on: hv1/app-{1,2,3}
+   [a1.2] 1 not for this change reason="pkg rsyslog version=*: none"   on: hv1/db-1
+   ```
+
+   A would-change line is a cohort: the OS the census read, the `for`
+   answer, the route for `ssh-key`, and `kind=host` where the machine is a
+   host and not a guest. Each cohort is rehearsed apart.
+
+2. **Rehearse** on the canary: `hauntty ensure '{{a1}}' --rehearse` (the
+   first machine of the first cohort; `--rehearse=<machine>` names
+   another). The change, a second pass that must say already, the undo,
+   and the machine as it was found:
+
+   ```text
+   # hauntty ensure rehearsal syslog-remote spec=sha256:4ec721614549 on hv1/app-1 (cohort os=debian-13 for="pkg rsyslog version=8.2302.0-1 mgr=dpkg")
+   check /etc/rsyslog.d/90-hauntty-remote.conf: absent (would change)
+   check owner /etc/rsyslog.d/90-hauntty-remote.conf: rc=0
+   write /etc/rsyslog.d/90-hauntty-remote.conf: sha256:6bf6a79127d3
+   validate: rc=0
+   reload: rc=0
+   verify: rc=0
+   persist: rc=0
+   check after /etc/rsyslog.d/90-hauntty-remote.conf: sha256:6bf6a79127d3 uid=0 gid=0 mode=0644 (as wanted)
+   again: check /etc/rsyslog.d/90-hauntty-remote.conf: sha256:6bf6a79127d3 uid=0 gid=0 mode=0644 (as wanted)
+   again: check after apply /etc/rsyslog.d/90-hauntty-remote.conf: sha256:6bf6a79127d3 uid=0 gid=0 mode=0644 (as wanted)
+   undo read /etc/rsyslog.d/90-hauntty-remote.conf: rc=0
+   undo remove: rc=0
+   undo validate: rc=0
+   undo reload: rc=0
+   check after undo /etc/rsyslog.d/90-hauntty-remote.conf: absent (would change)
+   file /etc/rsyslog.d/90-hauntty-remote.conf absent → sha256:6bf6a79127d3 -→uid=0 gid=0 mode=0644
+   file /etc/rsyslog.d/90-hauntty-remote.conf sha256:6bf6a79127d3 → absent uid=0 gid=0 mode=0644→-
+   # rehearsed: changed, already on a second pass, undone, left as found — it stands for cohort os=debian-13 for="pkg rsyslog version=8.2302.0-1 mgr=dpkg" until …
+   ```
+
+   Before it, `--yes` is refused (`not_rehearsed`) with the call that
+   rehearses each cohort. A rehearsal that fails says the step and why,
+   and does not count: fix the change spec, plan again. Its last line says
+   what became of the machine: `undo: undone`, or why it may not be as it
+   was found, with the `hauntty undo <change id>` that takes the change
+   back.
+
+3. **Roll out**: `hauntty ensure '{{a1}}' --yes`. The canary alone, then
+   waves; a machine that is not changed and verified stops the next wave
+   (`--max-fail N` allows N, but never a canary or an `unknown` machine).
+   Before the first machine is touched, stderr says where the undo data is:
+
+   ```text
+   hauntty: change 20260102-150405-a1b2c3: what its undo needs is kept in /home/ops/.hauntty/changes/20260102-150405-a1b2c3 — hauntty undo 20260102-150405-a1b2c3 takes it back, also when this call is cut short
+   # wave 1 (canary): hv1/app-1
+   # wave 2: hv1/app-{2,3}
+   # proof: ensure syslog-remote spec=sha256:4ec721614549 plan=[a1] rehearsed on hv1/app-1@…   on 3 machine(s)
+   3/3 changed and verified   on: hv1/app-{1,2,3}
+   detail: /etc/rsyslog.d/90-hauntty-remote.conf absent→sha256:6bf6a79127d3 -→uid=0 gid=0 mode=0644 · validate rc=0 · reload rc=0   on: hv1/app-{1,2}
+   detail: /etc/rsyslog.d/90-hauntty-remote.conf sha256:1aa30181cde7→sha256:6bf6a79127d3 uid=0 gid=0 mode=0640→uid=0 gid=0 mode=0644 · validate rc=0 · reload rc=0   on: hv1/app-3
+   not shown: that 192.0.2.4 receives the messages (read its log for the tag hauntty-ensure), and that a queue fills when the server is down; of a file, its bytes, owner, group and mode are compared, and nothing else (ACLs, extended attributes, hard links, times)
+   # [c1] {{c1}} the machines it changed, {{c1.proof}} these lines, {{c1.failed}}, {{c1.unchanged}}, {{c1.u}}; hauntty undo '{{c1}}' takes it back
+   # change 20260102-150405-a1b2c3: its undo data is in /home/ops/.hauntty/changes/20260102-150405-a1b2c3 (hauntty undo 20260102-150405-a1b2c3, from any session of this account)
+   ```
+
+   app-3 had a file of that name: its digest before is on its own
+   `detail:` line, and its bytes are kept for the undo. After the digests
+   come the owner, group and mode, before→after, as read on the machine:
+   `-` where there was no file, and once, with `(kept)`, when they are the
+   same. This spec names `mode=0644`, so app-3's 0640 changed. A machine that
+   fails at a step is `failed at <step>, undone reason=…` when it is again
+   as it was found; otherwise the line says what differs, or `not shown to
+   be as before` when nothing can tell. In a guest, a
+   step past its deadline is `unknown at <step>`: the command may still be
+   running there, and nothing was put back. See that it has ended
+   (`hauntty run hv1/app-2 --read-only '…'`), then ask for the undo.
+
+4. **The report**, by reference: `{{c1.proof}}` writes these lines,
+   `{{c1}}` the machines changed (`hauntty fill`). The `not shown:` line is
+   part of the proof: put it in the report.
+
+5. **What else moved.** `hauntty changed <the same targets>` diffs a full
+   census against your first look: every census-visible difference since
+   then. Read it as "this difference and no other": a line that is not the
+   change's own (a unit that stopped, a port that opened) is something the
+   change does not explain. The census does not read file contents: for
+   the files, the proof's digests and attributes are the evidence.
+
+6. **Undo**, from the record: `hauntty undo '{{c1}}'` (or `hauntty undo
+   20260102-150405-a1b2c3`) says what it would restore; `--yes` does it. A
+   machine whose file was edited since the change wrote it, or got another
+   owner, group or mode, is reported and not touched (a failure, for
+   `--max-fail`):
+
+   ```text
+   # wave 1: hv1/app-1
+   # wave 2: hv1/app-{2,3}
+   # proof: undo of [c1] ensure syslog-remote spec=sha256:4ec721614549   on 3 machine(s)
+   3/3 undone   on: hv1/app-{1,2,3}
+   detail: /etc/rsyslog.d/90-hauntty-remote.conf sha256:6bf6a79127d3→absent uid=0 gid=0 mode=0644→- · undo validate rc=0 · undo reload rc=0   on: hv1/app-{1,2}
+   detail: /etc/rsyslog.d/90-hauntty-remote.conf sha256:6bf6a79127d3→sha256:1aa30181cde7 uid=0 gid=0 mode=0644→uid=0 gid=0 mode=0640 · undo validate rc=0 · undo reload rc=0   on: hv1/app-3
+   ```
+
+   app-3 has its own file back: its bytes, owner, group and mode were
+   compared with those found before the change.
+
+A change of a key for a user (`'ssh-key ops' --stdin-file ops.pub`) goes
+through the guest agent's own ssh calls where the guest's agent has them
+enabled: it reaches a guest whose image blocks guest-exec and file access.
+Elsewhere it runs a shell form. The plan says which (`via=agent-ssh`,
+`via=shell`), and each is a cohort of its own.
+
+### The reference of `ensure` and `undo`
+
+- **The change** is one of three, never two: a recipe as the last argument
+  (`'sched=none'`, `'ssh-key <user>'` with `--stdin-file <key.pub>`,
+  `'sysctl <key>=<value>'`, `'unit <name> enabled|disabled|masked'`,
+  `'line <path> present|absent <text>'`; `--persist` for sched and sysctl;
+  `hauntty ensure --recipes` prints the card, about 1 KiB, nothing
+  contacted), a spec file (`--spec F`), or the flags `--check '<cmd>'
+  --apply '<cmd>'` with `--verify '<cmd or query>'`, `--undo '<cmd>'` and
+  `--not-shown '<text>'`. A check exits 0 when the machine is already in
+  the wanted state, 125 when the change cannot apply there (its last line
+  says why: `sched=noop` on a kernel that offers `none` says so, and is
+  never translated), anything else when it would change. A check that exits
+  126 or 127, or gave no exit code, never ran or was not heard: `cannot
+  check`, and never taken as proof of an undo. Some shells answer 127 for
+  `command -v <missing>`: write `command -v x || exit 1`. A `--verify` that
+  reads as a census query must name the machine after the change; any other
+  value is a command; without it, the check again.
+- **What each recipe does, and where it stops.**
+  - `sched=<name>`: every block device that offers a choice; loop, ram and
+    zram devices and those with one scheduler are left alone. A device that
+    does not offer the name makes the machine `cannot apply`. The undo tries
+    every device and fails if one could not be set back.
+  - `sysctl <key>=<value>`: one parameter with one value; a name that does
+    not exist or prints several lines is `cannot apply`. The undo writes the
+    previous value and reads it back. Only the named parameter is restored: setting
+    `vm.dirty_bytes` makes the kernel zero `vm.dirty_ratio`, which stays so.
+  - `unit <name> enabled|disabled|masked`: what starts at boot, not what runs
+    now. A unit systemd reports as `linked`, `alias` or runtime-only is
+    `cannot apply`; a `static`, `indirect` or `generated` one can only be
+    masked. The undo restores the enablement, the links and the mask of the
+    unit named, and compares them; units its `Also=` names change with it
+    and are not compared.
+  - `line <path> present|absent <text>`: one exact line. The text is all that
+    follows the one space after `present` or `absent`: an indent and
+    trailing blanks are part of it. No reload; for one, write a spec.
+  - `ssh-key <user>`: the shell form puts the key on a line of its own and
+    takes it off byte for byte, and leaves the file alone when it was edited
+    since. A key file or `.ssh` that is a symlink, a file that cannot be read,
+    is not regular or is over 256 KiB, and a user with no home are `cannot
+    apply`. Through the agent's own calls, a `.ssh` or key file the agent
+    created stays after an undo, and so does the mode 0600 it sets; an
+    undo there compares the list of keys, not the file.
+- **A spec** (`hauntty change 1` on its first line) is line-oriented and
+  strict, read with a line number before anything connects
+  (`spec_invalid`): `name`, `intent`, `for` (a census query: the machines
+  this change is for), `check`, `capture` (state an undo needs, fed to
+  `undo` on its stdin; its digest is in the proof), `apply`, `file <path>
+  [mode=0644] [owner=user:group] [from=<local file>]` with its content in a
+  block (`<<END` … `END`), `line <path> present|absent <text>`, `validate`,
+  `reload`, `verify`, `undo`, `persist file <path>` / `persist unit <name>
+  enabled` / `persist note <text>` (the first two are checked after
+  `verify`), `not-shown` (required) and `timeout` (per step, whole seconds,
+  1s to 30m). Any value may be a block. At most 8 files of 1 MiB each. A
+  `reload` with no `validate` is refused, and so is an `apply` with neither
+  a `check` nor a `capture`: nothing could show that it was undone.
+  `validate` also runs in the undo, after the files are restored and before
+  the reload, so it must judge the service's whole configuration, not the
+  file the change writes, which may be gone by then.
+- **A captured state** is what `capture` prints on stdout, byte for byte, a
+  final newline or its absence included, or the step
+  fails before the machine is touched: an output not seen to its end, over 256 KiB, not UTF-8 or with a
+  NUL byte (print it encoded, as base64). On a host it reaches the undo on
+  stdin. In a guest it travels inside the command line of the undo, so it
+  is in the guest's process list while that runs, and the whole line is at
+  most 120 KiB. A change with an `apply` and no `capture` can be rolled out,
+  but that its apply was undone is then the word of the `check` command
+  alone, and a proof with an undone machine says so. The command must pass
+  with the apply in and fail after the undo; otherwise the machine is `not
+  shown to be as before`. So is one where the command already passed before
+  the change (only a file differed), or never passed because the apply
+  failed. State a `capture` whenever the apply changes something that can be
+  read.
+- **Files** are written whole: a temporary file beside the old one, renamed
+  into place. A file that exists keeps its owner, group and mode, unless its
+  spec states `mode=` or `owner=`; a new one belongs to the account that
+  writes it (root in a guest) and gets 0644. A file is checked by its bytes,
+  and by the mode and owner its spec names; after the change it is read
+  again, and one that did not keep its owner, group or mode is a failure at
+  `check after`. The owner, group and mode are set on the temporary file,
+  before the rename. The names in `owner=` are looked up on the machine, in
+  the plan and at the first check (the step `check owner <path>`). With
+  `owner=user` alone, a file that exists keeps its group. ACLs, extended attributes, SELinux
+  labels, `chattr` flags, hard links and times are neither kept nor
+  compared. The previous bytes are
+  kept for the undo, so a file over 1 MiB is `cannot check`.
+- **The plan** (`hauntty ensure <targets> <change>`, the default; nothing is
+  changed): the targets resolve to machines; a census of them is taken
+  (the `for` query and each machine's OS; never saved); the check runs on
+  every machine the change is for, inside the fan-out window. It answers
+  as an answer, named `[aN]`: `[aN.k] <n> would change os=<os>
+  [for="<facts>"] [kind=host] [via=agent-ssh|shell]` (one line per cohort),
+  `already`, `cannot apply reason=…`, `cannot check reason=…`, `not for this
+  change`, and the `[u1] unread` line; `{{aN}}` is the machines that would
+  change. Exit 3 when a machine was not read or could not be checked.
+- **`cannot apply`** is a machine the change cannot be made on, or could not
+  be taken back on. The reasons:
+  - the check exited 125 (its last line is the reason);
+  - the account may not read a file of the change: `ensure` adds no sudo, so
+    connect as an account that may;
+  - a path is a symlink, also one that leads nowhere: the reason names its
+    target; state that instead. Only the path itself is looked at: a
+    symlinked directory on the way is followed;
+  - the account could not keep a host's file as it is: the file belongs to
+    another account (unless the session is root's), its group is one the
+    account is not in, or its mode has a setuid, setgid or sticky bit; a
+    `mode=` with such a bit is refused on a host too. In a guest the writer
+    is root and all of them are kept;
+  - `owner=` names a user or group the machine does not have, or one the
+    account cannot give a file to;
+  - the guest disables guest-exec: any command of a spec, a `mode=` or
+    `owner=` (also when the file is already right), and every change of a
+    file, because its owner and mode, and whether the path is a symlink,
+    cannot be read there. A key through the agent's own ssh calls still works;
+  - the host's daemon is older than this client and does not say whose a
+    file is: every change of a file, on the host and in its guests, until
+    the daemon is upgraded.
+
+  In the last two cases a file whose bytes are as wanted is still `already`
+  when its spec names no `mode=` or `owner=` and nothing else has to change;
+  it may have been read through a symlink.
+- **`--rehearse[=<machine>]`** on a plan (`'{{aN}}'`; default: the first
+  machine of the first cohort with no rehearsal): on that one machine the
+  check, the change (files, apply, validate, reload, verify, persist, the
+  check again), a `verify` that is a census query, the check once more (it
+  must say already) and the apply run again (the check must still say
+  already), the undo, and the comparison with what was found. A rehearsal
+  that holds stands 4h for its cohort: the plan's OS, `for` answer and
+  route, and host or guest, so a rehearsal in a guest never stands for a
+  hypervisor of the same OS. One that fails says the step and why, and does
+  not count; its machine is undone, or said to be otherwise. A change with
+  an apply and no undo cannot be rehearsed (`no_undo`).
+- **`--yes`** on a plan rolls out to the machines it said would change, and
+  only those: a target that is not a plan of yours, or one typed by hand,
+  is refused (`usage`), and so is a cohort with no standing rehearsal of
+  the same spec (`not_rehearsed`, with the `--rehearse=<machine>` call for
+  each), a change that is not the plan's (`spec_mismatch`) and a plan older
+  than 15m (`census_stale`). The canary of every cohort (its rehearsed
+  machine) goes first, each alone, before any wave; then waves of `--wave`
+  machines (default `--guest-parallel`, else 8). The next wave starts only
+  when every machine so far is changed and verified, or was already so.
+  In the waves after the canaries every other outcome counts against
+  `--max-fail N` (default 0), a machine that was not read or not verified
+  included. A canary with another outcome, and any `unknown` machine, stop
+  the roll-out whatever N is. On each machine:
+  check (already: left), capture, the files, apply, validate, reload,
+  verify, persist, the check again, the capture again.
+- **A step that fails** ends the work on that machine, and the machine is
+  undone: files back, the undo with the captured state, validate before
+  reload, then the comparison with what was found (below). Each step has a
+  deadline: `-t`, else the change spec's `timeout`, else 2m. On a host the command
+  line is stopped there, and the machine is undone. In a guest it may go on,
+  so the outcome is `unknown at <step>` and no undo is started: the command
+  could finish after it. The same holds for any step whose answer was lost
+  after it was sent, for a host's line that traps SIGINT, and for a host's
+  step whose session was killed or whose shell exited under it: a process
+  can outlive its shell. A step the shell never ran is a plain failure. Where the
+  state after the change was already captured (the census of `verify` comes
+  after it), this undo compares first, as `hauntty undo` does: a state
+  edited since is left alone, and the line says `not undone`. It skips the
+  reload, and says `undo reload: not needed: the change did not reload`,
+  only where neither an apply nor the reload was sent; a later `hauntty
+  undo` always reloads.
+- **`undone`** is said only after the machine was read again: the check
+  would change it again, every file is as it was (bytes, owner, group,
+  mode; or absent), and the captured state is the same. An undo whose
+  commands all exited 0 and left a difference is `undo failed: <what
+  differs>`. A machine `not shown to be as before` stays in what
+  `hauntty undo` offers.
+- **The proof** is `[cN]`: `# proof: ensure <name> spec=sha256:<12>
+  plan=[aN] rehearsed on <machine>@<time>   on <n> machine(s)`, then one line
+  per outcome, `detail:` lines grouping machines on which the change did the
+  same (the check's codes, the state's digest before→after, each file's
+  sha256 before→after with its owner, group and mode, validate and reload),
+  and `not shown: <the change spec's not-shown>`, to which hauntty adds what
+  it does not compare of a file. The outcomes:
+
+  | Line | The machine | In |
+  |---|---|---|
+  | `changed and verified` | is as wanted | `{{cN}}` |
+  | `already` | was as wanted, and was not touched | `{{cN.unchanged}}` |
+  | `failed at <step>, undone` | is as it was found | `{{cN.failed}}` |
+  | `failed at <step>, undo failed…` or `…, not undone…` | may differ from before | `{{cN.failed}}` |
+  | `failed at <step>, not shown to be as before…` | the undo went through, and nothing shows that the apply was taken back | `{{cN.failed}}` |
+  | `unknown at <step>` | may differ, and a command may still be running | `{{cN.failed}}` |
+  | `changed, not verified` | was changed; the census query of `verify` could not read it | `{{cN.u}}` |
+  | `cannot apply` | was not touched | `{{cN.failed}}` |
+  | `unread` | was not reached or not read, and not touched | `{{cN.u}}` |
+  | `not started` | was not touched: the roll-out stopped first | `{{cN.failed}}` |
+
+  Exit 1 when `{{cN.failed}}` names a machine, else 3 when `{{cN.u}}` does.
+  `--json` has every step of every machine with its time
+  (`docs/schema/ensure-v1.schema.json`, `ensure --schema`); `{{cN.proof}}`
+  writes these lines in a report. What a change did to everything the census sees is
+  `hauntty changed <targets>`: every difference since your baseline; a
+  line that is not the change's own is a difference the change does not
+  explain, and the census does not read file contents (the proof's digests
+  and attributes are the evidence for files).
+- **The change record** is what an undo works from:
+  `~/.hauntty/changes/<change id>/` on this machine, never in a guest. Each
+  machine's part (previous bytes, captured state) is on disk before that
+  machine is touched, and a machine whose part cannot be written is not
+  touched. Rehearsals have one too. Records are never removed by hauntty, also
+  after an undo: they hold whatever the files held, so do not point `ensure`
+  at a file with a secret in it. A record that cannot be read whole is
+  refused (`undo_missing`).
+- **An interrupt** (SIGINT, SIGTERM or SIGHUP) starts no further machine; the
+  ones at work go on to their end, and the rest are `not started`. A second
+  one leaves at once and names the machines changed or in progress. The
+  record covers both, and a client that was killed.
+- **`hauntty undo '{{cN}}'`**, or `hauntty undo <change id>`, says what it
+  would restore, where; `--yes` does it, the first machine alone, then
+  waves. Any session of the same account may ask; the handle may have
+  expired or be another caller's. When two changes carry the same name `{{cN}}` and
+  the handles do not say which, the undo is refused with their ids.
+  - It takes every machine that may differ from before: changed, not
+    verified, unknown, in progress when the client ended, or failed and not
+    put back or not shown to be. For an unknown machine it cannot tell
+    whether the late command has ended: the undo's plan says to see that
+    first. A machine that was unknown once stays in the list after it was
+    undone, because the command may land later still: another undo, and its
+    plan, compare it again and say `already as it was found: nothing to do`,
+    or `differs from what was found, after an undo: …`. Nothing is touched
+    there: the late command may have landed, or somebody changed the machine
+    since, and the same change made again on purpose looks the same. It is
+    no failure: it stops no wave, counts for no `--max-fail`, is in
+    `{{cN.u}}`, and the undo exits 3 when nothing failed. `--again --yes`
+    takes it back once more, compared as below, and says `undone again`.
+  - On each machine every file and the captured state are compared with what
+    the change left before anything is restored: a file by its bytes, owner,
+    group and mode, and whether the path is now a symlink. Where one changed
+    since, nothing is touched there, and the line names what. The exception
+    is a machine where the state the change left was not recorded (the apply
+    failed or its end was not seen, or an earlier undo failed): an edit of
+    that state made since cannot be detected and is overwritten. The plan
+    names those machines, and their result line says `undone; the state the
+    change left was not recorded, …`.
+  - A machine that is gone or cannot be read does not stop the others;
+    `--max-fail N` counts the failures, here of every machine, the first and
+    an `unknown` one too.
+  - The result is a proof of its own, with `undone` machines in `{{cN}}`. An
+    undo is not undone; a second one takes what the first left, or answers
+    `no_targets`. Two calls never work on one change
+    (`change_in_progress`).
+- **Routes.** A host's steps run in your session there, in a subshell, as
+  the session's user, with no sudo added; its files through push and pull. A
+  guest's run over its agent as root; its
+  files through guest-file-*. The ssh-key recipe uses the agent's own
+  guest-ssh-*-authorized-keys calls when the guest's agent has them
+  enabled (read from guest-info; this reaches a guest whose image blocks
+  guest-exec and guest-file-*; a user with no `authorized_keys` has no
+  keys), else its shell form; the key is read from
+  `--stdin-file`, must be one public key line, and a private key is
+  refused.
+
 ## The census: `inventory`
 
 `hauntty inventory -s <ref>` (alias `inv`) replaces `virsh list`, `podman
@@ -853,6 +1337,12 @@ in `--json` as `health_thresholds`. How to read the lines:
   PCI address the guest sees.
 - A guest with the card and no driver says `driver=none
   telemetry=unavailable` and no `placement=`: only a hypervisor places.
+- Which guests have a GPU is on the `vm` lines of the hypervisor, with no
+  join and no guest entered: `guest_has_gpu=yes|no` and, with `yes`,
+  `guest_gpu_type=`. They come from each domain's definition, so a shut-off
+  domain configured with a card is `yes`. Ask `hauntty ask node02 'vm
+  guest_has_gpu=yes'`; a domain whose definition was not read has no
+  `guest_has_gpu=`, is not counted as `no`, and is named `unread (vms/gpu)`.
 - A card no driver holds is named when another card of the same PCI
   vendor:device id is held by one; otherwise `vendor=` and `device=`
   identify it.
@@ -890,6 +1380,75 @@ summary, `clean` + `with_errors` + `unreachable` = `machines`.
 Result schema:
 [json-output.md, `kernel --json` result schema](json-output.md#kernel---json-result-schema).
 Rules: the contract, "Kernel errors".
+
+## Server hardware from the BMC: `bmc`
+
+**Experimental**: validated against one server's BMC; other vendors' Redfish may read differently.
+
+```bash
+hauntty bmc 192.0.2.16 --stdin-file bmc.cred                 # first call: the BMC's certificate fingerprint
+hauntty bmc 192.0.2.16 --stdin-file bmc.cred --pin sha256:<hex>
+hauntty bmc 192.0.2.16 -s node02 --stdin-file bmc.cred --pin sha256:<hex>   # from node02's network
+hauntty bmc 192.0.2.16 --stdin-file bmc.cred --pin sha256:<hex> --json --all -o node03-bmc.json
+```
+
+A server's baseboard management controller knows what its operating system
+does not report or reports wrongly: the board and its serial numbers, the
+BMC's own and the CPLD's firmware, empty DIMM slots, a fan header with
+nothing on it, the power supplies, the event log the BMC kept while the host
+was off. `bmc` reads all of it over Redfish (a BMC normally answers while
+the server is off, too), and prints one line per part, the firmware versions, the BIOS settings (and
+those staged for the next boot), the log services, notes and blind spots.
+
+It sends only GET: nothing it can send powers, resets, flashes, clears a log
+or changes a setting, so an administrator's account is safe to give it. The
+account goes in a file, one line `user:password` (`--stdin-file -` reads it
+from stdin); it is never on the command line and never in the output.
+
+Most BMCs serve a self-signed certificate. The first call then fails with
+`bmc_tls_unverified` and names the fingerprint the BMC presented: compare it
+with what the BMC's own console shows, then pin it. `--insecure` skips the
+check and says so; prefer the pin.
+
+Read what the BMC says as its claim. A field it served as spaces or as a
+placeholder is listed in `blank=` (a FRU that was never written), not
+invented; an empty slot is `absent`; what it refused or did not serve is a
+`blind spot` line, and the exit status is 1. One exception: a vendor
+(`/Oem/`) resource the account may not read is a blind spot and a warning
+("the BIOS or the BMC vendor has fields this account cannot read"), and the
+read still counts as complete, since the standard inventory does not depend
+on it.
+
+Each read is saved for `hauntty ask`: `~/.hauntty/bmc/<address>/<UTC>.json`
+(mode 0600 in a 0700 directory: it holds serial numbers, MAC addresses, the
+BMC's account names and the BIOS settings; never the account you passed),
+the newest 20 of each BMC, without the `--all` resource bodies. stderr says
+`# bmc report saved: <path>`. `--no-save` skips it. To keep a report of your
+own, use `-o F` (written mode 0600), not a redirect.
+
+Then ask about the hardware the way you ask about anything else:
+
+```bash
+hauntty ask node01 'hw memory state=Absent' 'fw BIOS version<2.05'
+hauntty ask node01 node02 'bmc by cred_bootstrap' 'hw by health'
+```
+
+`ask` joins the newest saved report of each BMC to the machine whose
+physical NIC MACs (or SMBIOS UUID) the BMC names, never by name, and answers
+from it: kinds `bmc <address>`, `hw <part> <name>`, `fw <component>`
+(`hauntty ask --keys` lists their keys). Nothing reads a BMC during `ask`
+and no account is needed, so the answer is as old as the report: `bmc
+read_at=` says when. A machine with no report joined is `unread (bmc)` on
+every one of these answers. That is "not checked", never "none": read its
+BMC with `hauntty bmc`, then ask again. A note on stderr (`hauntty: note:
+…`) names a report that matched two machines, or a machine two reports
+matched (joined to neither), and a machine whose census carries no hardware
+identity. `fw … version<…` compares in plain version order, and the answer
+says so: check a vendor's version string by hand at the boundary.
+
+Result schema:
+[json-output.md, `bmc --json` result schema](json-output.md#bmc---json-result-schema).
+Rules: the contract, "Server hardware from the BMC".
 
 ## Container logs: `logs`
 
@@ -1043,6 +1602,33 @@ infrastructure registry, generate the target list there and pass it with
 `--hosts-file`. The `--json` shape is in
 [json-output.md](json-output.md#upgrade---json-schema).
 
+### A daemon that keeps a resident inventory
+
+A daemon is started with the flags of the call that starts it. On a
+hypervisor, `--resident-inventory` makes it keep each domain's host devices
+in memory, read from libvirt once a minute with no request in flight and
+never through a guest agent
+([what that means for the host](security-model.md#the-resident-inventory)).
+It is off unless you ask, and it ends with the daemon.
+
+```bash
+hauntty connect ops@node02 --resident-inventory      # a host with no daemon yet
+hauntty upgrade ops@node02 --yes --resident-inventory # a stale daemon, restarted with it
+hauntty list -v                                       # its daemon line ends in resident-inventory
+```
+
+- `connect --resident-inventory` to a host whose daemon already runs changes
+  nothing and prints a note: a restart ends every session on the host, so it
+  is never implicit. For a daemon of the current version, end it yourself
+  (`hauntty kill <primary> --daemon`, when no one else's sessions are on it)
+  and connect again with the flag.
+- A restart keeps it: `upgrade` and `connect --upgrade` start the new daemon
+  with the flag when the old one had it, and say so (`flags_carried` in
+  `--json`). `--resident-inventory=false` drops it.
+- A census does not need it: `inventory --health` reads the same facts
+  itself where the daemon holds none. With it, the `vms/gpu` source of the
+  census carries `age_s` when something came from memory.
+
 ## macOS hosts
 
 `connect` works against a Mac on Apple Silicon. What differs there (no
@@ -1164,6 +1750,11 @@ hauntty ask <targets> '<query>' ['<query>' …] [--once] [--guest-parallel N|aut
 hauntty ask --keys                             # every kind and its keys, about 1 KiB, no target
 hauntty run <targets> --read-only 'cmd' [--dry-run] [-t 30s] [--guest-parallel N|auto]   # what no query says; on several machines -t defaults to 20s each
 hauntty run '{{a1}}' --change 'cmd' --verify[='<query>']  # only the machines an answer (or a change, '{{c1}}') named, with the proof
+hauntty ensure <targets> '<recipe>'|--spec F|--check C --apply A   # a stated change: the plan [aN], nothing changed
+hauntty ensure '{{a1}}' --rehearse[=<machine>]  # change, again, undo, as found: on one machine of the plan
+hauntty ensure '{{a1}}' --yes [--wave N] [--max-fail N]   # the canary, then waves; the proof [cN]
+hauntty ensure --recipes                          # sched=, ssh-key, sysctl, unit, line (about 1 KiB)
+hauntty undo '{{c1}}'|<change id> [--yes] [--again] [--max-fail N]   # take an ensure roll-out back, from its record
 hauntty fill [<targets>] report.tpl -o report.md [--check]     # the report, by reference
 hauntty changed <targets> [--guest-parallel N|auto]   # what changed since your first look
 hauntty baseline [<targets>]                   # which census `changed` compares with
@@ -1225,6 +1816,7 @@ hauntty inventory --self --json                # this machine, in this process
 hauntty kernel --each X-node02,X-node03 --guests --json
 hauntty kernel -s S --since 6h --priority warning [--no-sudo]
 hauntty kernel --self
+hauntty bmc <address> --stdin-file F --pin sha256:<hex> [-s S] [--json [--all]] [-o F]   # a server's hardware from its BMC
 hauntty logs <container> -s S [--vm dom] [--tail N] [--json]
 
 # --- guests with no ssh (alias: hauntty g) ---
@@ -1251,7 +1843,7 @@ falls back to a command per machine where one `ask` answers for all of them.
 ```markdown
 ## hauntty (remote hosts)
 Use `hauntty` for remote hosts instead of `ssh host "cmd"`; on this machine use your normal shell.
-Run `hauntty guide` once per session and follow it: name the machines and the question (`hauntty ask`), then act on the machines an answer names (`hauntty run`).
+Run `hauntty guide` once per session, unless a registered gate delivers it, and follow it: name the machines and the question (`hauntty ask`), then act on the machines an answer names (`hauntty run`).
 Not a question about machines (one host and a shell that keeps its state, waiting on a job, a deadline): the rules are in `hauntty guide --contract` and each verb's `--help`.
 A secret goes through `--stdin-file`, never in the command text.
 ```

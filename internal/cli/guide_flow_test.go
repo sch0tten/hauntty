@@ -285,6 +285,37 @@ func briefRules(t *testing.T) []string {
 	return out
 }
 
+// changeRules are the rules of a stated change (hauntty ensure). They are
+// not in the brief, whose budget the measured rules spend: the contract
+// states each once with its reason, and the agent guide and AGENTS.md carry
+// them in the same words, as they carry the brief's.
+var changeRules = []string{
+	"NEVER SHIP TO A COHORT WHAT WAS NOT REHEARSED ON ITS CANARY: plan with `hauntty ensure`, `--rehearse` on the plan, then `--yes`.",
+	"ALWAYS VALIDATE BEFORE RELOAD: the daemon's own syntax check (`rsyslogd -N1`, `nginx -t`, `sshd -t`) before anything reloads it.",
+	"ALWAYS STATE WHAT THE PROOF DOES NOT SHOW: `not-shown` in a spec, `--not-shown` with the flags.",
+}
+
+// The gate quotes the brief instead of restating it, so every rule it names has
+// exactly one line to quote and briefRule reads back that line.
+func TestEveryRuleTheGateQuotesIsALineOfTheBrief(t *testing.T) {
+	rules := briefRules(t)
+	for name, prefix := range gateRulePrefix {
+		var found []string
+		for _, r := range rules {
+			if strings.HasPrefix(r, prefix) {
+				found = append(found, r)
+			}
+		}
+		if len(found) != 1 {
+			t.Errorf("rule %q (%q) starts %d lines of the brief's RULES block, want 1", name, prefix, len(found))
+			continue
+		}
+		if got := briefRule(prefix); got != found[0] {
+			t.Errorf("briefRule(%q) is %q, want the brief's line %q", prefix, got, found[0])
+		}
+	}
+}
+
 // The brief's rules are measured, so their words are the rule: the
 // contract states each once, in the same words, with its reason; the agent
 // guide and AGENTS.md carry each where it applies, in the same words. And
@@ -304,7 +335,7 @@ func TestTheBriefRulesAreTheSameWordsEverywhere(t *testing.T) {
 		"docs/agent-guide.md":            read("docs/agent-guide.md"),
 		"AGENTS.md":                      read("AGENTS.md"),
 	}
-	rules := briefRules(t)
+	rules := append(briefRules(t), changeRules...)
 	caps := regexp.MustCompile(`\b(NEVER|ALWAYS|DO NOT)\b`)
 	for name, text := range docs {
 		flat := norm(text)

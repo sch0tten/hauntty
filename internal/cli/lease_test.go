@@ -159,6 +159,7 @@ func TestLeaseHolderLivesAsLongAsTheDaemonConnection(t *testing.T) {
 // wanted, so the holder stays, says once that it holds no lease, and ends
 // when it is signalled.
 func TestLeaseHolderDegradesAgainstADaemonWithoutLeases(t *testing.T) {
+	t.Parallel()
 	d := startScriptedDaemon(t, nil)
 	h := startLeaseHolder(t, d.SID)
 	want := "lease: daemon declined (unknown op: lease); holding the forward without a lease"

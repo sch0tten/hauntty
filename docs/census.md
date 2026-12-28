@@ -35,6 +35,7 @@ by an older build reads, is in
   - [KernelBrief](#kernelbrief)
   - [MachineHealth](#machinehealth)
   - [GPUCard](#gpucard)
+  - [Guest GPU facts and the resident inventory](#guest-gpu-facts-and-the-resident-inventory)
   - [HealthThresholds](#healththresholds)
 - [Guest scope and guest fan-out](#guest-scope-and-guest-fan-out)
   - [`--vm-match`](#--vm-match)
@@ -44,6 +45,7 @@ by an older build reads, is in
 - [The census by fact: `inventory --by-fact`](#the-census-by-fact-inventory---by-fact)
 - [Answers: the class table, agreements, `--ask`](#answers-the-class-table-agreements---ask)
   - [Derived facts and "not read"](#derived-facts-and-not-read)
+  - [BMC reports in answers](#bmc-reports-in-answers)
   - [JSON of `--ask`](#json-of---ask)
   - [A narrowed collection](#a-narrowed-collection)
   - [The grouped diff](#the-grouped-diff)
@@ -70,6 +72,8 @@ implementation. The JSON Schema is
 |---|---|---|---|
 | `hostname` | string | always | The hostname of the machine the census describes |
 | `machine_id` | string | when readable | `/etc/machine-id` (on macOS the hardware UUID). Hostnames collide across hosts and get reused; this does not |
+| `nic_macs` | string[] | when any | The MAC addresses of the machine's physical NICs: interfaces under `/sys/class/net` with a `device` link (a bridge, veth, tunnel or bond has none), lowercase, sorted; an all-zero address, or one that is not a six-byte MAC (InfiniBand), is left out. What `hauntty ask` joins a saved BMC report by ([BMC reports in answers](#bmc-reports-in-answers)). JSON only: no flat line. Absent on a machine with no `/sys` (macOS) |
+| `hw_uuid` | string | when readable | The SMBIOS system UUID, lowercase (`/sys/class/dmi/id/product_uuid`). That file is root-only on most Linux hosts, so only a census run as root carries it; the MACs are the usual key. JSON only |
 | `taken_at` | string | always | RFC3339 UTC |
 | `access` | AccessInfo | every census that read the machine | The privilege the census ran with, which is the ceiling on what it could see. Absent in an `agent-info` census ([Guest tiers](#guest-tiers)) |
 | `vms` | VMInfo[] | when any | Libvirt domains |
@@ -135,6 +139,7 @@ as empty, so that expression reports a blind census as complete. Use
 | `source` | string | How it was read; see the second table. Omitted when `status` is `"absent"`: nothing was read, so there is no "how" |
 | `status` | string | `"ok"`, `"absent"`, `"denied"`, `"error"`, `"detected"`, `"unsupported"` |
 | `note` | string | Why, when the status alone is not enough |
+| `age_s` | int | Only on a source of which something was served from the daemon's memory: the age, in seconds, of the oldest value served. Absent when everything was read for this census. Today only `vms/gpu` can carry it ([Guest GPU facts](#guest-gpu-facts-and-the-resident-inventory)) |
 
 With jq, a naive interpolation of an omitted `source` renders the literal
 `null`. Use `(.source // "-")`.
@@ -154,6 +159,7 @@ With jq, a naive interpolation of an omitted `source` renders the literal
 | `packages` | With `--pkg` |
 | `kernel` | With `--kernel` |
 | `health`, `gpus` | With `--health` |
+| `vms/gpu` | With `--health`, on a machine whose census lists domains: each domain's host devices, read from its definition ([Guest GPU facts](#guest-gpu-facts-and-the-resident-inventory)). `error` when some definition could not be read: those domains have no `guest_has_gpu` |
 | `containers/os` | When a container runs: whether the images' roots were readable |
 | `containers/state` | Only when containers were listed and some could not be inspected (restart count, policy, exit status, addresses): [Restarts, exit status and addresses](#restarts-exit-status-and-addresses) |
 | `packages/containers` | With `--pkg` and a running container |
@@ -166,7 +172,7 @@ With jq, a naive interpolation of an omitted `source` renders the literal
 | `su`, `sudo-su` | Another user's rootless podman, as that user |
 | `store+procfs` | Rootless podman read from its storage files and conmon processes. |
 | `crictl`, `sudo-crictl`, `kubectl`, `kubectl-admin`, `sudo-kubectl-admin` | Kubernetes pods and Services |
-| `libvirt`, `libvirt-ro` | Guests: libvirt's RPC over the read-write socket, or the read-only socket (enumeration only) |
+| `libvirt`, `libvirt-ro` | Guests: libvirt's RPC over the read-write socket, or the read-only socket (enumeration only). Also the source of `vms/gpu` |
 | `procfs`, `procfs+ss` | Ports on Linux; `procfs` also for the health line |
 | `netstat`, `lsof` | Ports on darwin |
 | `systemctl`, `sudo-systemctl` | Units |
@@ -201,6 +207,8 @@ RPC socket; the `virsh` tiers cannot supply those fields.
 | `mem_mib` | int | native tiers | Maximum memory, MiB |
 | `cur_mib` | int | native tiers | Current memory, MiB (the balloon's actual size). |
 | `ips` | string[] | when known | IPv4 addresses |
+| `guest_has_gpu` | string | with `--health`, when the domain's definition was read | `"yes"` or `"no"`: whether the definition gives the domain a GPU of this host. Absent = not read, never `no` ([Guest GPU facts](#guest-gpu-facts-and-the-resident-inventory)) |
+| `guest_gpu_type` | string[] | with `guest_has_gpu` `"yes"` | One entry per device, sorted: the card's name, else `<vendor>:<device>`; for a mediated device its type |
 | `agent` | [GuestAgent](protocol.md#guestagent) | native read-write tier | qemu-guest-agent reachability |
 | `hauntty` | [GuestBin](protocol.md#guestbin) | when one was found | The guest-side binary a nested census would run |
 | `nested` | InventoryInfo | when the guest was reached | The guest's own census, recursively |
@@ -661,6 +669,74 @@ blind spots.
 Verification: [ADR-0008](adr/0008-health-and-host-first-gpu-census.md) says
 which of these paths have run against real hardware.
 
+### Guest GPU facts and the resident inventory
+
+With `--health`, on a hypervisor, every `vm` line says whether the domain
+has a GPU and which, without a guest being entered and without joining the
+`gpu` lines by hand:
+
+```
+node01 vm app01 state=running vcpu=8 mem_mib=32768 … guest_has_gpu=yes guest_gpu_type=nvidia-558
+node01 vm db01 state=running vcpu=2 mem_mib=4096 … guest_has_gpu=no
+node01 vm gw01 state="shut off" vcpu=2 mem_mib=2048 … guest_has_gpu=yes guest_gpu_type="NVIDIA RTX PRO 6000"
+```
+
+They are facts of the domain's **definition**, read from libvirt (the
+`<hostdev>` elements of its XML) and matched against the display-class
+devices of the host:
+
+| Field | Value |
+|---|---|
+| `guest_has_gpu` | `yes`: the definition passes a display-class card of this host whole (`<hostdev type='pci'>`), or a mediated device that a card of this host lists (`<hostdev type='mdev'>`). `no`: the definition was read and names neither. A passed-through device that is not a display card (a NIC) is `no`. **Absent: not read**, see below |
+| `guest_gpu_type` | Only with `yes`. One entry per device, sorted, repeated when the domain holds two of a kind. A whole card: the name its driver gives it, or the name a card of this host with the same vendor:device id has; otherwise `<vendor>:<device>` (`10de:2bb5`). A different id is never lent a name. A mediated device: the type the host reports for it (`nvidia-558`) |
+
+A shut-off domain whose definition names a card is `yes`: `state=` says
+whether it runs, and the card's own line shows it under `reserved_for=`.
+The facts say what the definition gives the domain, not what the guest's
+driver made of it; for that, the guest's own `gpu` lines.
+
+**Not read is never `no`.** The field is absent, and the domain is in
+neither side of an answer, when: the census was taken without `--health`
+or by a tier that does not read definitions;
+libvirt would not give the domain's definition; the definition names more
+than 64 host devices; or it names a mediated device that no card of this
+host lists (it may be a GPU's or another device's: the domain is `yes` only
+if another of its devices settles it). When some definition could not be
+read, the source `vms/gpu` is `error` with a note that counts them, which
+makes it a blind spot. `ask 'vm guest_has_gpu=yes'` and `ask 'vm
+guest_has_gpu=no'` count over the domains that were read and name the
+others (`unread (vms/gpu): …`); `--by-fact` counts `vm guest_has_gpu=no`
+over the same domains, so an unread domain is not in its `except:` list.
+Asked only to group (`vm by guest_has_gpu`), the unread domains are a group
+of their own, `guest_has_gpu=""`.
+
+**The resident inventory.** A daemon started with `--resident-inventory`
+(off unless asked; [what it reads unasked](security-model.md#the-resident-inventory))
+keeps each domain's host devices in memory, read from libvirt once per
+interval. A census on that daemon then takes a domain's devices from memory
+instead of reading its definition, when the held value is younger than one
+hour **and** the domain's libvirt id and state, which every census reads
+live, are the ones the value was read under. Otherwise the census reads the
+definition itself, as a daemon without the inventory always does. The facts
+are computed the same way from either, against the host's devices as this
+census lists them, so a value from memory is the value a live read gives
+unless the definition changed in between without the domain's id or state
+changing (a device attached to the persistent definition of a running
+domain shows when the inventory next reads that domain: every ten minutes
+while its passes succeed, and never later than the hour).
+What came from memory is stated:
+
+```json
+{"area":"vms/gpu","source":"libvirt-ro","status":"ok","age_s":42,
+ "note":"7 of 9 domain definitions served from the resident inventory"}
+```
+
+`age_s` is the age of the oldest value served; without it, everything was
+read for this census. The domain list, each domain's state and the host's
+cards are read live on every call, with or without the inventory. The
+memory holds at most 500 domains; the ones past that are read by each
+census, and answered like the others.
+
 ### HealthThresholds
 
 Present in every `--health` census, so a reader does not need
@@ -1013,14 +1089,59 @@ part leaves the part's own lines read:
 |---|---|
 | `containers` | `ctr`, `count ctr=`, `port … ctr=` / `owner=` |
 | `containers/os` | `ctr os=` / `pkg=` (also unread where `containers` is) |
+| `vms/gpu` | `vm guest_has_gpu=` / `guest_gpu_type=`, per domain: unread on a domain whose `vm` line has no `guest_has_gpu=` |
 | `containers/state` | `ctr restarts=` / `restart=` / `exit=` / `ip=` / `net=`, `count ctr.restarted=` (also unread where `containers` is, and on a machine with a `ctr` line that has no `restarts=` — for the other keys no `restart=`: a census older than these fields, rows read from a store, crictl's list) |
 | `packages` | `pkg` lines of the machine itself (every `pkg` query but one that names a container: `ctr=*`, `ctr=<name>`, `scope=…`) |
 | `packages/containers` | `pkg` lines of its containers (every `pkg` query but one with `ctr=`; also unread where `containers/os` is) |
+| `bmc` | `bmc`, `hw`, `fw`: unread on every machine with no saved BMC report joined to it ([BMC reports in answers](#bmc-reports-in-answers)) |
 
 So a machine whose containers' OS was not read (`blind containers/os`) is
 counted by `count ctr>=3` and `ctr by image`, and is `unread
 (packages/containers)` for `pkg openssl version<3` when no line of it
 matches.
+
+### BMC reports in answers
+
+**Experimental**: validated against one server's BMC; other vendors' Redfish may read differently.
+
+`hauntty bmc` keeps each read it makes (`~/.hauntty/bmc/<address>/<UTC>.json`,
+the newest 20 of each BMC; `--no-save` skips it). `hauntty ask` joins the
+newest report of every BMC to a machine of the census, and the report's
+facts become three kinds on that machine's path:
+
+| kind | one line per | keys |
+|---|---|---|
+| `bmc <address>` | joined report | `read_at`, `complete`, `join` (`mac` or `uuid`), `redfish`, `secure_boot`, `cred_bootstrap`, `oem_unreadable`, `blind`, `clock_skew_s` |
+| `hw <part> <name>` | part the BMC reports (a CPU, a memory slot, a drive, a fan, a sensor, an account…) | `state`, `health`, `mfr`, `model`, `serial`, `pn`, `fw`, `reading`, `units`, `blank` |
+| `fw <component>` | firmware version the BMC reports | `version`, `source`, `updateable` |
+
+The [census data contract](census-contract.md) §4 has every key and value.
+
+- **The join is by the hardware, never by a name.** A report goes to the
+  root machine whose `hw_uuid` is the system UUID the BMC reports, or whose
+  `nic_macs` include a MAC the BMC reports for the host's NICs (a host NIC's
+  `mac` or `permanent_mac`, a network port's or network function's `mac`).
+  A report that matches two machines, or a machine that two reports match,
+  is joined to none, and a note says so. A root machine whose census carries
+  neither `nic_macs` nor `hw_uuid` is named in a note: no report can be
+  joined to it.
+- **It is made at answer time, in the client.** Nothing is added to the
+  saved census, no BMC is read during `ask`, and no BMC account is needed.
+  The notes go to stderr as `hauntty: note: …` lines.
+- **Root machines only.** A guest has no BMC of its own and carries no
+  `bmc`, `hw` or `fw` line.
+- **No report joined is not "none".** A machine with no report joined is
+  `unread (bmc)` on every `bmc`, `hw` and `fw` answer: out of the
+  denominator and named. Read its BMC with `hauntty bmc`, then ask again.
+- **An answer is as old as the report** (`bmc read_at=`): `hw … reading=` is
+  the reading when the BMC was read, not now.
+- **A census without the identity is collected again.** A saved census
+  taken by a build that did not record `nic_macs` or `hw_uuid` does not
+  answer a `bmc`, `hw` or `fw` question; the census is taken again.
+- `fw … version` compares in plain version order (digits as numbers), and
+  the answer's note says so: check a boundary case by hand.
+- Text from a report is what a BMC served: untrusted, quoted on flat lines
+  and escaped in answers like any census value.
 
 ### The text of `--ask`: v1 and v2
 
@@ -1178,6 +1299,7 @@ With the host among the targets it reads the parts asked.
 | `unit` | `units`, and `--unit` for a unit named exactly |
 | `kerr`, `health`, `gpu` | only the facet (`--kernel`, `--health`) |
 | `vm` | `vms`: no guest is entered |
+| `bmc`, `hw`, `fw` | only the machines' hardware identity, which every census records: the smallest part (`vms`) stands for it; the answer comes from the saved BMC reports |
 | `count <key>` | the part of each key |
 | `machine`, `blind`, `svc`, `count` with no key | everything (the census is full) |
 
@@ -1366,6 +1488,12 @@ kubectl's) has all of them but `restarts` left out. Between two censuses
 that read them, a restart count that grew is one `~` line per container
 (`=> restarts: 673 → 802`). `ip` moves by itself (a restarted container may
 get another address): it is reported only with `--volatile`.
+
+**The guest GPU fields read on one side only.** A `vm` line whose
+`guest_has_gpu=` is on one side and not the other (one census taken without
+`--health`, a definition libvirt would not give) has `guest_has_gpu` and
+`guest_gpu_type` left out of the comparison. Between two censuses that read
+them, a domain that gained or lost a GPU is one `~` line.
 
 **No baseline.** The call says so (`# no saved census for "<label>" …`;
 in JSON, empty lists and a `note`) and the fresh census becomes the

@@ -204,6 +204,9 @@ var askExamples = map[string]string{
 	"unit":    "unit state=failed by name",
 	"pkg":     "pkg curl version<8.5.0",
 	"kerr":    "kerr prio=err",
+	"bmc":     "bmc cred_bootstrap=on",
+	"hw":      "hw memory state=Absent",
+	"fw":      "fw BIOS version<2.05",
 	"blind":   "blind",
 }
 
@@ -1194,7 +1197,12 @@ func evalAsk(q *AskQuery, es []FlatEntry, sc *askScope, facets Facets) AskAnswer
 	if q.Not {
 		a.Facts, a.FactsOn = a.Answers[0].Count, a.Answers[0].Count
 	}
-	if natural {
+	switch {
+	case natural && q.Kind == "fw":
+		// A firmware version is a vendor's string (V2.04 (0x01), 0B2QKXJ7):
+		// no package manager's rule applies to it.
+		a.Notes = append(a.Notes, "firmware versions ordered as plain version numbers (digits as numbers): a vendor's own scheme (letters, build codes) can order otherwise — check each line by hand")
+	case natural:
 		a.Notes = append(a.Notes, "ordered as plain version numbers (digits as numbers): the dpkg and rpm rules are implemented, no other manager's — check a boundary case by hand")
 	}
 	a.Notes = append(a.Notes, askFacetNotes(q, facets)...)
@@ -1243,7 +1251,34 @@ func askPartNotRead(q *AskQuery, es []FlatEntry, universe map[string]bool, facet
 			}
 		}
 	}
+	if q.Kind == "vm" && q.asksVMGPU() {
+		for _, e := range es {
+			if e.Kind != "vm" || len(e.ID) == 0 || vmGPURead(e) {
+				continue
+			}
+			if m := AskMachine(e); universe[m] {
+				if maybe == nil {
+					maybe = map[string]string{}
+				}
+				maybe[m] = protocol.GuestGPUArea
+			}
+		}
+	}
 	return maybe
+}
+
+// asksVMGPU says whether a vm query is about the facet vms/gpu: a condition
+// on, or a grouping by, guest_has_gpu or guest_gpu_type.
+func (q *AskQuery) asksVMGPU() bool {
+	if q.Kind != "vm" {
+		return false
+	}
+	for _, c := range q.conds {
+		if vmGPUFields[c.Key.Field] {
+			return true
+		}
+	}
+	return q.by != nil && vmGPUFields[q.by.Field]
 }
 
 // askMatches is the lines of the universe that match q, the machines they
@@ -1769,24 +1804,7 @@ func WriteAsks(w io.Writer, r AskResult, o FactOpts) {
 	// several answers printed once, labelled [u1], each answer's header
 	// naming it.
 	compact := o.Compact && r.Front != nil
-	if compact {
-		f := r.Front
-		hdr := fmt.Sprintf("# hauntty ask %s taken=%s machines=%d read=%d unread=%d source=%s", askVersion, firstNonEmpty(r.Taken, "-"), f.Machines, f.Machines-f.Unread, f.Unread, firstNonEmpty(f.Source, "collected"))
-		hdr += f.headerTail()
-		fmt.Fprintf(bw, "%s asks=%d\n", hdr, len(r.Asks))
-	} else {
-		fields := []FlatField{
-			{"taken", firstNonEmpty(r.Taken, "-")},
-			{"machines", strconv.Itoa(r.Machines)},
-			{"complete", strconv.FormatBool(r.Complete)},
-			{"saved", firstNonEmpty(r.Saved, "-")},
-		}
-		hdr := r.hdr
-		hdr.Reach = ShortReach(r.Reach)
-		fields = append(fields, hdr.extra()...)
-		fields = append(fields, FlatField{"asks", strconv.Itoa(len(r.Asks))})
-		fmt.Fprintln(bw, headerLine("hauntty", []string{"census", "ask", askVersion}, fields))
-	}
+	fmt.Fprintln(bw, askHeader(r, askVersion, compact))
 	// The unread blocks: each answer's, and the label of one that several
 	// answers share (compact only).
 	blocks := make([]string, len(r.Asks))
@@ -2166,6 +2184,8 @@ func (q *AskQuery) AskAreas() []string {
 		}
 	}
 	switch q.Kind {
+	case "bmc", "hw", "fw":
+		add(BMCArea) // a report joined to the machine, or nothing known
 	case "port":
 		add("ports")
 		for _, k := range keys {
@@ -2236,12 +2256,27 @@ var facetOf = map[string]string{
 	// the addresses and networks of listed containers (ctrStateFields),
 	// read by the same call per scope as the list.
 	protocol.ContainerStateArea: "containers",
+	// vms/gpu is which domains a GPU is given to (guest_has_gpu=,
+	// guest_gpu_type= of the vm lines), read from each domain's definition
+	// with the GPU census: a blind line over it leaves the vm lines read.
+	protocol.GuestGPUArea: "vms",
 }
 
 // ctrStateFields are the fields of a ctr line the containers/state facet
 // states. restarts= is on every line whose facet was read; the others only
 // where the source gives them (ctrStateRead).
 var ctrStateFields = map[string]bool{"restarts": true, "restart": true, "exit": true, "ip": true, "net": true}
+
+// vmGPUFields are the fields of a vm line the vms/gpu facet states
+// (protocol.GuestGPUArea): which domains a GPU is given to. guest_has_gpu=
+// is on every vm line whose facet was read (vmGPURead), yes or no.
+var vmGPUFields = map[string]bool{"guest_has_gpu": true, "guest_gpu_type": true}
+
+// vmGPURead says whether a vm line's GPU facet was read: a line without
+// guest_has_gpu= (a census without --health, a definition libvirt would
+// not give) cannot answer a question about it. Absent there is "not read",
+// never "no".
+func vmGPURead(e FlatEntry) bool { return e.Field("guest_has_gpu") != "" }
 
 // ctrStateRead says whether a ctr line's state facet was read as far as a
 // question needs it: its restart count (restarts=) for a question about the
@@ -2325,7 +2360,7 @@ func notReadFor(q *AskQuery, es []FlatEntry, universe map[string]bool, facets Fa
 		pkgName = q.askedName(0)
 	}
 	blind := map[string]map[string]bool{} // area → machines
-	hasKerr, hasPkg, hasHealth := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	hasKerr, hasPkg, hasHealth, hasBMC := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	// A question about a container's policy, exit status, addresses or
 	// networks needs more of the state facet than one about its count.
 	stateFull := false
@@ -2381,6 +2416,8 @@ func notReadFor(q *AskQuery, es []FlatEntry, universe map[string]bool, facets Fa
 			}
 		case "health":
 			hasHealth[m] = true
+		case "bmc":
+			hasBMC[m] = true
 		case "ctr":
 			if contains(areas, protocol.ContainerStateArea) && !ctrStateRead(e, stateFull) {
 				if blind[protocol.ContainerStateArea] == nil {
@@ -2411,6 +2448,10 @@ func notReadFor(q *AskQuery, es []FlatEntry, universe map[string]bool, facets Fa
 			missing(a, hasPkg)
 		case a == "health" && facets.Known && facets.Health:
 			missing(a, hasHealth)
+		case a == BMCArea:
+			// No report joined: nothing is known of its hardware, which is
+			// not the same as none (a guest has no BMC of its own).
+			missing(a, hasBMC)
 		}
 	}
 	var out []AskNotRead
@@ -2475,8 +2516,9 @@ func ReadEach(q *AskQuery, es []FlatEntry, facets Facets, paths []string) (map[s
 // CardBudget is the most bytes the card (WriteAskCard) may print, held by
 // its tests. It was 1,023 until the container-state keys (restarts restart
 // exit ip net bind, ctr.restarted) took the card to 1,062; the texts that
-// name the card say "about 1 KiB".
-const CardBudget = 1280
+// name the card say "about 1 KiB". The BMC kinds (bmc, hw, fw) took it to
+// 1,313.
+const CardBudget = 1344
 
 // WriteAskCard writes every kind of the census and its keys, the operators
 // and the grammar, from the registry: enough to write any query without the

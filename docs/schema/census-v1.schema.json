@@ -688,6 +688,9 @@
         "hostname": {
           "type": "string"
         },
+        "hw_uuid": {
+          "type": "string"
+        },
         "k8s_services": {
           "items": {
             "$ref": "#/$defs/K8sService"
@@ -702,6 +705,15 @@
         },
         "machine_id": {
           "type": "string"
+        },
+        "nic_macs": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "os": {
           "$ref": "#/$defs/OSInfo"
@@ -1118,6 +1130,9 @@
     "SourceInfo": {
       "additionalProperties": true,
       "properties": {
+        "age_s": {
+          "type": "integer"
+        },
         "area": {
           "type": "string"
         },
@@ -1207,6 +1222,18 @@
         },
         "deployed": {
           "type": "boolean"
+        },
+        "guest_gpu_type": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "guest_has_gpu": {
+          "type": "string"
         },
         "hauntty": {
           "$ref": "#/$defs/GuestBin"

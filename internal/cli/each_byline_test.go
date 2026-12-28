@@ -57,6 +57,7 @@ func lineFanout(n int) []eachResult {
 var unitNumberRE = regexp.MustCompile(`(^|[^\[=\d])\d+(M|ms| days|%)`)
 
 func TestMaskLine(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"statsd.service loaded active running pid=4242 since 2026-12-01T09:04:28Z": "statsd.service loaded active running pid=<n> since <t>",
 		"Dec  1 09:04:28 started in 104 ms":                                        "<t> started in 104 ms",
@@ -119,12 +120,22 @@ func TestMaskLine(t *testing.T) {
 		}
 		lines = append(lines, b.String())
 	}
-	for _, a := range lines {
-		for _, b := range lines {
-			if maskLine(a) == maskLine(b) && strip(a) != strip(b) {
-				t.Fatalf("masking and the independent pass disagree:\n%q → %q\n%q → %q", a, maskLine(a), b, maskLine(b))
+	// Each line's masked form, independent form and unit numbers are computed
+	// once: the pairs below compare them 160,000 times (pure functions, so the
+	// same assertions as computing them per pair, at a fraction of the time
+	// under -race).
+	type view struct{ masked, stripped, noUnits, unit string }
+	views := make([]view, len(lines))
+	for i, a := range lines {
+		views[i] = view{maskLine(a), strip(a), unitNumberRE.ReplaceAllString(a, ""), unitNumberRE.FindString(a)}
+	}
+	for i, a := range lines {
+		for j, b := range lines {
+			va, vb := views[i], views[j]
+			if va.masked == vb.masked && va.stripped != vb.stripped {
+				t.Fatalf("masking and the independent pass disagree:\n%q → %q\n%q → %q", a, va.masked, b, vb.masked)
 			}
-			if maskLine(a) == maskLine(b) && a != b && unitNumberRE.ReplaceAllString(a, "") == unitNumberRE.ReplaceAllString(b, "") && unitNumberRE.FindString(a) != unitNumberRE.FindString(b) {
+			if va.masked == vb.masked && a != b && va.noUnits == vb.noUnits && va.unit != vb.unit {
 				t.Fatalf("masking merged two lines that differ in a number with a unit: %q and %q", a, b)
 			}
 		}
@@ -200,6 +211,7 @@ func TestGoldenExecByLine(t *testing.T) {
 
 // Expanding the view reproduces each machine's masked line set exactly.
 func TestByLineExpandsToEachMachinesLines(t *testing.T) {
+	t.Parallel()
 	rng := rand.New(rand.NewSource(7))
 	for round := 0; round < 40; round++ {
 		n := 3 + rng.Intn(70)

@@ -489,26 +489,33 @@ var AskHeaderForms = []AskHeaderForm{
 	{"`hauntty ask`, `inventory … --ask`", "script, human", "# hauntty census ask " + askVersion + " taken=… machines=<n> complete=true|false saved=… reach=… […] asks=<n>"},
 }
 
+// askHeader is the first line of an ask answer in text, without its
+// newline. version is askVersion or askVersionV2. front asks for the front
+// door's form (counts only: the file and the reach are in --json); it is
+// printed only when r.Front is set, otherwise the census form is.
+func askHeader(r AskResult, version string, front bool) string {
+	if front && r.Front != nil {
+		f := r.Front
+		hdr := fmt.Sprintf("# hauntty ask %s taken=%s machines=%d read=%d unread=%d source=%s", version, firstNonEmpty(r.Taken, "-"), f.Machines, f.Machines-f.Unread, f.Unread, firstNonEmpty(f.Source, "collected"))
+		hdr += f.headerTail()
+		return fmt.Sprintf("%s asks=%d", hdr, len(r.Asks))
+	}
+	fields := []FlatField{
+		{"taken", firstNonEmpty(r.Taken, "-")},
+		{"machines", strconv.Itoa(r.Machines)},
+		{"complete", strconv.FormatBool(r.Complete)},
+		{"saved", firstNonEmpty(r.Saved, "-")},
+	}
+	hdr := r.hdr
+	hdr.Reach = ShortReach(r.Reach)
+	fields = append(fields, hdr.extra()...)
+	fields = append(fields, FlatField{"asks", strconv.Itoa(len(r.Asks))})
+	return headerLine("hauntty", []string{"census", "ask", version}, fields)
+}
+
 // writeAsksV2 prints the answers in the ask v2 text (the agent profile).
 func writeAsksV2(bw *bufio.Writer, r AskResult, o FactOpts) {
-	if r.Front != nil {
-		f := r.Front
-		hdr := fmt.Sprintf("# hauntty ask %s taken=%s machines=%d read=%d unread=%d source=%s", askVersionV2, firstNonEmpty(r.Taken, "-"), f.Machines, f.Machines-f.Unread, f.Unread, firstNonEmpty(f.Source, "collected"))
-		hdr += f.headerTail()
-		fmt.Fprintf(bw, "%s asks=%d\n", hdr, len(r.Asks))
-	} else {
-		fields := []FlatField{
-			{"taken", firstNonEmpty(r.Taken, "-")},
-			{"machines", strconv.Itoa(r.Machines)},
-			{"complete", strconv.FormatBool(r.Complete)},
-			{"saved", firstNonEmpty(r.Saved, "-")},
-		}
-		hdr := r.hdr
-		hdr.Reach = ShortReach(r.Reach)
-		fields = append(fields, hdr.extra()...)
-		fields = append(fields, FlatField{"asks", strconv.Itoa(len(r.Asks))})
-		fmt.Fprintln(bw, headerLine("hauntty", []string{"census", "ask", askVersionV2}, fields))
-	}
+	fmt.Fprintln(bw, askHeader(r, askVersionV2, r.Front != nil))
 	// The [u] blocks: one per distinct list of machines not read, printed
 	// once, before the answers; each answer names its own.
 	label := make([]string, len(r.Asks))

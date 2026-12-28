@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,6 +38,9 @@ type handleRecord struct {
 	Hosts  map[string]string `json:"hosts,omitempty"`
 	Answer *census.AskAnswer `json:"answer,omitempty"` // an answer (a…)
 	Change *changeRecord     `json:"change,omitempty"` // a proof (c…)
+	// Plan is set on the answer of `hauntty ensure`'s plan: the change spec it
+	// checked and each machine's verdict, what --rehearse and --yes act on.
+	Plan *ensurePlan `json:"plan,omitempty"`
 }
 
 // handleStore is the whole file.
@@ -56,19 +60,55 @@ func handleStorePath() string {
 	return filepath.Join(root, "handles.json")
 }
 
-func loadHandleStore(path string) handleStore {
+// handlesCorruptError says the handle file exists and cannot be read as a
+// store. Failing closed is the only safe answer: numbers taken from an empty
+// store would start again at 1 and give an [a1] of an earlier output a new
+// meaning, so nothing is allocated, nothing is resolved, and the file is left
+// where it is for the person to move away.
+type handlesCorruptError struct {
+	Path string
+	Err  error
+}
+
+func (e *handlesCorruptError) Error() string {
+	return fmt.Sprintf("%s is not a readable handle file (%v): no handle is given or resolved until it is moved away, because numbering would start again at 1 and an [a1] of an earlier output could then name another answer", e.Path, e.Err)
+}
+
+// readHandleStore reads the store at path: a file that is not there, or holds
+// nothing, is an empty store; a file that is there and is not a store is the
+// error, never an empty store.
+func readHandleStore(path string) (handleStore, error) {
 	hs := handleStore{Next: map[string]int{}}
-	if raw, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(raw, &hs) // unreadable: no handles, and a reference to one fails closed
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return hs, nil // never written: numbering starts at 1
+		}
+		return hs, err
+	}
+	if strings.TrimSpace(string(raw)) == "" {
+		return hs, nil
+	}
+	if err := json.Unmarshal(raw, &hs); err != nil {
+		return handleStore{Next: map[string]int{}}, &handlesCorruptError{Path: path, Err: err}
 	}
 	if hs.Next == nil {
 		hs.Next = map[string]int{}
 	}
+	return hs, nil
+}
+
+// loadHandleStore is the store for a read-only caller: no handles at all when
+// the file cannot be read as one, so a reference to one fails closed.
+func loadHandleStore(path string) handleStore {
+	hs, _ := readHandleStore(path)
 	return hs
 }
 
 // updateHandles runs fn on the store under the lock and writes what it left
-// when it returns true. Every allocation of a number goes through here.
+// when it returns true. Every allocation of a number goes through here. A
+// handle file that is not a store is the error: fn is not called and nothing
+// is written.
 func updateHandles(fn func(*handleStore) bool) error {
 	path := handleStorePath()
 	if path == "" {
@@ -82,7 +122,10 @@ func updateHandles(fn func(*handleStore) bool) error {
 		return err
 	}
 	defer unlock()
-	hs := loadHandleStore(path)
+	hs, err := readHandleStore(path)
+	if err != nil {
+		return err // nothing is written over a file that is not a store
+	}
 	if !fn(&hs) {
 		return nil
 	}
@@ -127,6 +170,9 @@ func findHandle(name string) (handleRecord, bool) {
 // myHandle is a record of THIS caller's: a handle made by another caller
 // is refused by name, never resolved.
 func myHandle(name string) (handleRecord, error) {
+	if _, err := readHandleStore(handleStorePath()); errors.As(err, new(*handlesCorruptError)) {
+		return handleRecord{}, fmt.Errorf("{{%s}}: %w", name, err)
+	}
 	rec, ok := findHandle(name)
 	switch {
 	case !ok:
@@ -170,6 +216,9 @@ func nameAnswers(r *census.AskResult, file string, hosts map[string]string, prin
 		return len(recs) > 0
 	})
 	if err != nil {
+		if errors.As(err, new(*handlesCorruptError)) {
+			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // the answers are printed unnamed
+		}
 		return
 	}
 	for i := range r.Asks {
@@ -187,6 +236,9 @@ func recordProof(rec changeRecord, taken string, hosts map[string]string) string
 		return true
 	})
 	if err != nil {
+		if errors.As(err, new(*handlesCorruptError)) {
+			fmt.Fprintf(os.Stderr, "warning: %v\n", err) // the proof is printed unnamed
+		}
 		return ""
 	}
 	return name
@@ -194,7 +246,11 @@ func recordProof(rec changeRecord, taken string, hosts map[string]string) string
 
 // printHandles lists this caller's handles, newest last.
 func printHandles() {
-	hs := loadHandleStore(handleStorePath())
+	hs, err := readHandleStore(handleStorePath())
+	if errors.As(err, new(*handlesCorruptError)) {
+		fmt.Fprintf(os.Stderr, "warning: %v\n", err) // nothing is listed: no handle can be trusted
+		return
+	}
 	me := autoPrefix()
 	listed := 0
 	now := time.Now()

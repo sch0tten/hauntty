@@ -18,6 +18,7 @@ import (
 // Run under -race this is also the check that a command monitor and the
 // request loop never write one connection at the same time.
 func TestRouteConcurrentClientsDoNotCross(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	setup := h.dial(t)
 	refs := []string{h.primary}
@@ -150,6 +151,7 @@ func TestRouteConcurrentClientsDoNotCross(t *testing.T) {
 // sessions while the loop is answering a burst of lists, every line read
 // from the socket is still exactly one frame.
 func TestRouteFramesOnOneConnectionAreNeverTorn(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	c := h.dial(t)
 	refs := []string{h.primary}

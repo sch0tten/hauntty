@@ -67,6 +67,7 @@ func visibleCommands(root *cobra.Command) map[string]*cobra.Command {
 // is how the documents write the common ones). A flag added without a
 // sentence fails here, naming the verb and the documents to put it in.
 func TestEveryVerbAndFlagIsDocumented(t *testing.T) {
+	t.Parallel()
 	user, daemonText := readDocs(t, userDocs), readDocs(t, daemonDocs)
 	// Flags every verb has, documented once (the caller profile, the
 	// contract's §11) rather than per verb.

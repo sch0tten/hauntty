@@ -129,6 +129,53 @@ func caseLease(c *C) {
 	}
 }
 
+// resident/no-libvirt-no-poller: the resident inventory is asked for at
+// connect and reaches the daemon's command line, and on a host with no
+// libvirt socket nothing starts: the daemon says so once in its log, and
+// the census it gives is, line for line, the census of a daemon started
+// without the flag. The nodes of this estate have no libvirt, so that is
+// all the suite can show; the poller itself is tested against fixtures.
+func caseResidentNoLibvirt(c *C) {
+	n := c.last()
+	const name = "resident-probe"
+	flat := func() []string {
+		r := c.ok(c.h("inventory", "-s", name, "--flat", "--no-save"))
+		lines := r.lines()
+		if len(lines) < 2 || !strings.HasPrefix(lines[0], "# hauntty census flat v1 ") {
+			c.Fatalf("no flat v1 census: %q", clip(r.Out, 200))
+		}
+		return lines[1:] // the header carries the time of the census
+	}
+
+	c.stopDaemon(n)
+	c.ok(c.h("connect", n, "--name", name))
+	c.notContains("daemon started without the flag", c.ok(c.ssh(n, "pgrep -u "+c.est.User+" -x hauntty -a")).Out, "--resident-inventory")
+	without := flat()
+
+	c.stopDaemon(n)
+	conn := c.ok(c.h("connect", n, "--name", name, "--resident-inventory"))
+	c.notContains("connect that started the daemon", conn.Err, "was already running and keeps the flags it was started with")
+	c.contains("daemon command line", c.ok(c.ssh(n, "pgrep -u "+c.est.User+" -x hauntty -a")).Out, "--resident-inventory")
+	log := c.ok(c.ssh(n, "tail -n 20 ~/.hauntty/hauntty.log")).Out
+	c.contains("daemon log", log, "resident inventory: asked for, and this host has no libvirt socket: not started")
+	c.notContains("daemon log", log, "resident inventory: started")
+	c.eq("census lines with the flag, against those without it", strings.Join(flat(), "\n"), strings.Join(without, "\n"))
+
+	// With --health, where the guest GPU facts are collected on a
+	// hypervisor: this node lists no domain, so it states none of them.
+	health := c.ok(c.h("inventory", "-s", name, "--health", "--json", "--no-save")).Out
+	for _, word := range []string{"guest_has_gpu", "guest_gpu_type", "vms/gpu", "age_s"} {
+		c.notContains("census --health --json of a node with no libvirt", health, word)
+	}
+
+	// A daemon that is already running is not restarted for the flag.
+	again := c.ok(c.h("connect", n, "--resident-inventory"))
+	c.contains("connect to the running daemon", again.Err, "was already running and keeps the flags it was started with")
+
+	c.stopDaemon(n)
+	c.ok(c.h("clean"))
+}
+
 // makeSkew leaves a node running a daemon started by the OLD build, with a
 // second session that has moved its cwd, and returns the old version string.
 func (c *C) makeSkew(node, primary, second string) string {

@@ -93,6 +93,9 @@ func TestHelperDaemonProcess(t *testing.T) {
 	d := daemon.New(base)
 	d.PrimaryName = os.Getenv("HAUNTTY_TEST_DAEMON_NAME")
 	d.OrphanGrace = 0
+	// Started as `daemon --resident-inventory` is. The test host has no
+	// libvirt socket, so no poller starts; list still reports the flag.
+	d.ResidentInventory = os.Getenv("HAUNTTY_TEST_DAEMON_RESIDENT") == "1"
 	if err := d.Start(); err != nil {
 		fmt.Println("ERR", err)
 		os.Exit(1)
@@ -108,9 +111,21 @@ const testDaemonStartTimeout = 20 * time.Second
 // primary SID and socket.
 func startTestDaemon(t *testing.T, name string) (string, string) {
 	t.Helper()
+	return startTestDaemonEnv(t, name)
+}
+
+// startTestDaemonResident is startTestDaemon for a daemon started with
+// --resident-inventory.
+func startTestDaemonResident(t *testing.T, name string) (string, string) {
+	t.Helper()
+	return startTestDaemonEnv(t, name, "HAUNTTY_TEST_DAEMON_RESIDENT=1")
+}
+
+func startTestDaemonEnv(t *testing.T, name string, env ...string) (string, string) {
+	t.Helper()
 	base := testenv.ShortDir(t)
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperDaemonProcess$")
-	cmd.Env = append(os.Environ(), "HAUNTTY_TEST_DAEMON_BASE="+base, "HAUNTTY_TEST_DAEMON_NAME="+name)
+	cmd.Env = append(append(os.Environ(), "HAUNTTY_TEST_DAEMON_BASE="+base, "HAUNTTY_TEST_DAEMON_NAME="+name), env...)
 	stdout, _ := cmd.StdoutPipe()
 	// The daemon's log and, if it does not start, its goroutines: a start
 	// that hangs is asked for a stack dump before it is killed, so the
@@ -253,7 +268,7 @@ func TestUpgradeDaemonRecreatesEverySession(t *testing.T) {
 	t.Cleanup(func() { bootstrapHost, reapAfterKill = saved, savedReap })
 	reapAfterKill = func() {}
 	var newName string
-	bootstrapHost = func(host, bin, name string) (*sshx.BootstrapResult, error) {
+	bootstrapHost = func(host, bin, name string, flags sshx.DaemonFlags) (*sshx.BootstrapResult, error) {
 		newName = name
 		sid, sock := startTestDaemon(t, name)
 		return &sshx.BootstrapResult{SID: sid, SockPath: sock, Host: host, Started: true}, nil
@@ -290,7 +305,7 @@ func TestUpgradeDaemonRecreatesEverySession(t *testing.T) {
 
 	// A running command: refused, nothing restarted.
 	seq, release := testStartHeld(t, sock, exSID)
-	_, err = upgradeDaemon("testhost", sock, "", "", false)
+	_, err = upgradeDaemon("testhost", sock, "", "", false, restartFlags{})
 	var ce *codedError
 	if !errors.As(err, &ce) || ce.Code != "session_running" || !strings.Contains(ce.Msg, "deploy (seq") {
 		t.Fatalf("want session_running naming deploy, got %v", err)
@@ -304,7 +319,7 @@ func TestUpgradeDaemonRecreatesEverySession(t *testing.T) {
 	protocol.SendRequest(conn, &protocol.Request{Op: protocol.OpWait, SID: exSID, Seq: seq, TimeoutS: 10})
 	conn.Close()
 
-	out, err := upgradeDaemon("testhost", sock, "", "", false)
+	out, err := upgradeDaemon("testhost", sock, "", "", false, restartFlags{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +403,7 @@ func TestExecuteUpgradeReport(t *testing.T) {
 	saved, savedReap := bootstrapHost, reapAfterKill
 	t.Cleanup(func() { bootstrapHost, reapAfterKill = saved, savedReap })
 	reapAfterKill = func() {}
-	bootstrapHost = func(host, bin, name string) (*sshx.BootstrapResult, error) {
+	bootstrapHost = func(host, bin, name string, flags sshx.DaemonFlags) (*sshx.BootstrapResult, error) {
 		sid, sock := startTestDaemon(t, name)
 		return &sshx.BootstrapResult{SID: sid, SockPath: sock, Host: host, Started: true}, nil
 	}
@@ -410,7 +425,7 @@ func TestExecuteUpgradeReport(t *testing.T) {
 	if r.Status != "stale" || !r.WouldRefuse || r.RunningCommands != 1 {
 		t.Fatalf("plan: %+v", r)
 	}
-	executeUpgrade(&r, false)
+	executeUpgrade(&r, false, restartFlags{})
 	if r.Status != "refused" || r.ErrorCode != "session_running" || r.Hint == "" {
 		t.Fatalf("a running command must refuse the host: %+v", r)
 	}
@@ -421,7 +436,7 @@ func TestExecuteUpgradeReport(t *testing.T) {
 	conn.Close()
 
 	r = plan()
-	executeUpgrade(&r, false)
+	executeUpgrade(&r, false, restartFlags{})
 	if r.Status != "upgraded" || len(r.SessionsRestored) != 2 || r.NowRunning == "" {
 		t.Fatalf("upgrade: %+v", r)
 	}
@@ -446,7 +461,7 @@ func TestUpgradeViaRemoteCLIReprobes(t *testing.T) {
 	var probeErr error
 	probeRemote = func(string) (sshx.RemoteState, error) { return probe, probeErr }
 	booted := 0
-	bootstrapHost = func(host, bin, name string) (*sshx.BootstrapResult, error) {
+	bootstrapHost = func(host, bin, name string, flags sshx.DaemonFlags) (*sshx.BootstrapResult, error) {
 		booted++
 		return nil, errors.New("test: bootstrap reached")
 	}
@@ -454,7 +469,7 @@ func TestUpgradeViaRemoteCLIReprobes(t *testing.T) {
 	// The plan saw an idle host; now a command runs → refused, never stopped.
 	probe = sshx.RemoteState{PrimarySID: "p", List: []sshx.RemoteSession{
 		{SID: "p", Name: "infra", Primary: true}, {SID: "q", Name: "deploy", RunningSeq: 9}}}
-	out, err := upgradeViaRemoteCLI("h", false)
+	out, err := upgradeViaRemoteCLI("h", false, restartFlags{})
 	if ce := (*codedError)(nil); !errors.As(err, &ce) || ce.Code != "session_running" || len(stopped) != 0 || booted != 0 {
 		t.Fatalf("a command started since the plan must refuse: %v stopped=%v", err, stopped)
 	}
@@ -462,17 +477,17 @@ func TestUpgradeViaRemoteCLIReprobes(t *testing.T) {
 		t.Errorf("the refusal reports the fresh snapshot: %+v", out)
 	}
 	// --force kills it; the stop uses the fresh primary SID.
-	if _, err := upgradeViaRemoteCLI("h", true); err == nil || len(stopped) != 1 || stopped[0] != "p" || booted != 1 {
+	if _, err := upgradeViaRemoteCLI("h", true, restartFlags{}); err == nil || len(stopped) != 1 || stopped[0] != "p" || booted != 1 {
 		t.Errorf("--force: err=%v stopped=%v booted=%d", err, stopped, booted)
 	}
 	// The re-probe failing is not a licence to stop blind.
 	probeErr = errors.New("ssh: boom")
-	if _, err := upgradeViaRemoteCLI("h", true); err == nil || !strings.Contains(err.Error(), "list sessions before the restart") || len(stopped) != 1 {
+	if _, err := upgradeViaRemoteCLI("h", true, restartFlags{}); err == nil || !strings.Contains(err.Error(), "list sessions before the restart") || len(stopped) != 1 {
 		t.Errorf("probe failure: err=%v stopped=%v", err, stopped)
 	}
 	// The daemon ended since the plan: nothing to stop, a plain bootstrap.
 	probeErr, probe = nil, sshx.RemoteState{}
-	if _, err := upgradeViaRemoteCLI("h", false); err == nil || len(stopped) != 1 || booted != 2 {
+	if _, err := upgradeViaRemoteCLI("h", false, restartFlags{}); err == nil || len(stopped) != 1 || booted != 2 {
 		t.Errorf("no daemon now: err=%v stopped=%v booted=%d", err, stopped, booted)
 	}
 }

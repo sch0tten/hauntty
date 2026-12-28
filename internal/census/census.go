@@ -58,6 +58,10 @@ type Doc struct {
 	// Hide leaves lines out of entries(): the ones an agreement covers
 	// (agree.go). nil for a census as it is.
 	Hide func(FlatEntry) bool
+
+	// BMC holds the saved BMC reports joined to root machines (JoinBMC), by
+	// path: their bmc, hw and fw lines. nil = no join was made.
+	BMC map[string]*bmcJoined
 }
 
 // Reach names how deep a census looked — which flags shaped it — so a
@@ -159,14 +163,16 @@ func (d Doc) Taken() string {
 // roots is the doc as flat roots, ordered by path (failed targets after).
 func (d Doc) roots() []flatRoot {
 	if d.Single != nil {
-		return []flatRoot{{Path: HostPath(d.Single, ""), Inv: d.Single}}
+		p := HostPath(d.Single, "")
+		return []flatRoot{{Path: p, Inv: d.Single, BMC: d.BMC[p]}}
 	}
 	if d.Fleet == nil {
 		return nil
 	}
 	var rs []flatRoot
 	for _, m := range d.Fleet.Machines {
-		rs = append(rs, flatRoot{Path: HostPath(m, ""), Inv: m})
+		p := HostPath(m, "")
+		rs = append(rs, flatRoot{Path: p, Inv: m, BMC: d.BMC[p]})
 	}
 	sort.SliceStable(rs, func(i, j int) bool { return rs[i].Path < rs[j].Path })
 	for _, e := range d.Fleet.Errors {

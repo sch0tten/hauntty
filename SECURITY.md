@@ -94,6 +94,14 @@ The cost of that decision:
   that runs a qemu-guest-agent. That is not new privilege, but it is one
   command away.
 
+- **A daemon reads a host only when asked, with one exception that is off
+  by default.** A daemon started with `--resident-inventory` on a
+  hypervisor reads libvirt once a minute with no request in flight (the
+  domain list, and each domain's definition for its host devices), and
+  holds a libvirt connection for as long as it lives. It calls no guest
+  agent, enters no guest and writes nothing
+  ([details](docs/security-model.md#the-resident-inventory)).
+
 Use hauntty on hosts where the SSH account is already fully trusted:
 single-tenant servers, dedicated infrastructure, your own fleet. Do not use
 it where untrusted users or services share the daemon's account, and do not
@@ -136,6 +144,39 @@ Open, and tracked with their status in
   masked ([details](docs/security-model.md#output-masking)).
 - **A census running as root can block** on another user's container store
   if it sits on a file system whose server never answers.
+- **`hauntty bmc` sends the BMC account with every request** (HTTP Basic,
+  inside TLS), and with `--insecure` to whatever answers at the address.
+  Pin the certificate instead
+  ([details](docs/security-model.md#hauntty-bmc)).
+- **`hauntty ensure` and `undo` are experimental**: they have run on one
+  site's lab machines only ([validation](docs/validation.md#stated-changes-ensure-undo)).
+  Their gaps ([details](docs/security-model.md#stated-changes-hauntty-ensure)):
+  - **The previous bytes of every file a change writes stay** on the
+    operator's machine (`~/.hauntty/changes/`, `0600`) and are never
+    removed: a file that holds a secret leaves a copy there.
+  - **A captured state is visible in a guest's process list** while the undo
+    runs: hauntty gives a guest's command no stdin. A state that needs a
+    command line over 120 KiB is refused. On a host it is in the session's
+    record.
+  - **Symlinks on the way to a file.** A path that is itself a symlink is
+    refused, in the plan and again before the write. A symlinked parent
+    directory is followed: a guest user who can write in a directory on the
+    path could redirect what is written there as root. A symlink swapped in
+    at the path itself after the last look is replaced by the write, not
+    followed; a read of the path follows it. The owner and mode are set on
+    the new file before it is put in place, never on the path.
+  - **An edit made between the comparison and the write** is overwritten, by
+    a change and by an undo.
+  - **An edit an undo cannot detect.** Where the state the change left was
+    not recorded (the apply failed or its end was not seen, or an earlier
+    undo failed), an edit of that state made since is overwritten. The
+    undo's plan and its result name those machines.
+  - **Not everything a file carries is kept.** Its owner, group and mode
+    are, and are compared. ACLs, extended attributes, SELinux labels,
+    `chattr` flags, hard links and times are neither kept nor compared.
+  - **The agent's own ssh-key call has no size argument**: a guest user with
+    a key file over about 10 MiB could make libvirt drop that guest's agent
+    channel.
 
 ## Advisories
 

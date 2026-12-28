@@ -14,6 +14,7 @@ import (
 )
 
 func TestHardTimeoutKeepsPartialOutput(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	res := runCmd(t, c, sess, 1, "for i in 1 2 3; do echo line$i; done; sleep 30", false, 2*time.Second)
 	done := waitDone(t, res, 15*time.Second)
@@ -89,6 +90,7 @@ func wantRecorded(t *testing.T, c *Controller, sess *Session, seq, rc int, how e
 // whichever way it ends. These are the endings without an exit code of the
 // command's own.
 func TestEveryEndingIsRecorded(t *testing.T) {
+	t.Parallel()
 	t.Run("returned", func(t *testing.T) {
 		c, sess := newTestController(t)
 		waitDone(t, runCmd(t, c, sess, 1, "bash -c 'exit 4'", false, 10*time.Second), 8*time.Second)
@@ -167,12 +169,13 @@ func TestEveryEndingIsRecorded(t *testing.T) {
 // as not run, well before its deadline, and nothing is typed at the prompt
 // on its behalf: with --yes, an answer typed there would be run as a command.
 func TestCommandTheShellNeverRanIsReported(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	waitDone(t, runCmd(t, c, sess, 1, "unset -f __hauntty_exec", false, 10*time.Second), 8*time.Second)
 
 	lost := runCmdWith(t, c, sess, 2, "echo never-printed", ExecOptions{Stdin: []byte("a-payload-nobody-read")}, RedactOptions{}, true, 60*time.Second)
 	done := waitDone(t, lost, 12*time.Second)
-	if done.RC == nil || *done.RC != -1 || done.TimedOut || !strings.Contains(done.Error, "did not run") {
+	if done.RC == nil || *done.RC != -1 || done.TimedOut || !protocol.SaysNeverRan(done.Error) {
 		t.Fatalf("want an honest 'did not run', got %+v", done)
 	}
 	for _, r := range lost.all() {
@@ -202,6 +205,7 @@ func TestCommandTheShellNeverRanIsReported(t *testing.T) {
 // closed when the shell is replaced, not at its own deadline, and its stdin
 // payload does not stay on disk.
 func TestCommandQueuedBehindAShellExitIsClosed(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	cmd, release := held(t)
 	first := runCmd(t, c, sess, 1, cmd+"; exit 3", false, 30*time.Second)
@@ -209,9 +213,11 @@ func TestCommandQueuedBehindAShellExitIsClosed(t *testing.T) {
 	queued := runCmdWith(t, c, sess, 2, "echo never-ran", ExecOptions{Stdin: []byte("queued-secret-payload")}, RedactOptions{}, false, 120*time.Second)
 
 	release() // the shell exits with the line of seq 2 queued behind
-	waitDone(t, first, 15*time.Second)
+	if ended := waitDone(t, first, 15*time.Second); protocol.SaysNeverRan(ended.Error) {
+		t.Errorf("a command that ran is said not to have: %+v", ended)
+	}
 	done := waitDone(t, queued, 10*time.Second)
-	if done.RC == nil || *done.RC != -1 || done.TimedOut || !strings.Contains(done.Error, "did not run") {
+	if done.RC == nil || *done.RC != -1 || done.TimedOut || !protocol.SaysNeverRan(done.Error) {
 		t.Fatalf("the queued command should be closed as not run: %+v", done)
 	}
 	wantRecorded(t, c, sess, 1, -1, endedShellExited)
@@ -230,6 +236,7 @@ func TestCommandQueuedBehindAShellExitIsClosed(t *testing.T) {
 // passes, the command that is RUNNING must not pay for it: the queued one is
 // withdrawn and reported as never started.
 func TestQueuedDeadlineDoesNotInterruptTheRunningCommand(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	cmd, release := held(t)
@@ -241,7 +248,7 @@ func TestQueuedDeadlineDoesNotInterruptTheRunningCommand(t *testing.T) {
 	if !q.TimedOut {
 		t.Fatalf("the queued command should report its deadline: %+v", q)
 	}
-	if !strings.Contains(q.Error, "never started") {
+	if !protocol.SaysNeverRan(q.Error) {
 		t.Errorf("the report should say it never ran: %q", q.Error)
 	}
 	release()

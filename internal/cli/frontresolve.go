@@ -562,6 +562,12 @@ func collectFor(qs []*census.AskQuery, guests bool) []string {
 			need[a] = true
 		}
 	}
+	if len(need) == 0 && census.AsksBMC(qs) {
+		// A bmc, hw or fw question needs of the census only the machine's
+		// hardware identity, which every census reads: the smallest part
+		// stands for it, rather than every part (ADR-0016).
+		need["vms"] = true
+	}
 	if len(need) == len(protocol.CensusAreas) {
 		return nil
 	}
@@ -594,6 +600,15 @@ func cutTo(doc census.Doc, paths []string) census.Doc {
 // answer each machine of the list that was not read, with the reason.
 func frontAnswers(doc census.Doc, rs *resolved, paths []string, qs []*census.AskQuery, saved, level string) (census.AskResult, error) {
 	cut := cutTo(doc, paths)
+	if census.AsksBMC(qs) {
+		// The newest saved report of each BMC, joined by the hardware
+		// (ADR-0016): nothing reads a BMC here, and no account is needed.
+		reps, notes := loadBMCReports()
+		notes = append(notes, cut.JoinBMC(reps)...)
+		for _, n := range notes {
+			fmt.Fprintln(os.Stderr, "hauntty: note: "+shown(n))
+		}
+	}
 	res, err := census.RunAsks(qs, headed(cut), saved, firstNonEmpty(level, "all"))
 	if err != nil {
 		return res, err
@@ -709,17 +724,24 @@ func (r frontRecord) whole() bool {
 	return r.Collected == "" && len(census.FacetsOfReach(r.Reach).Collect) == 0
 }
 
-func frontRecordsPath() string {
+func frontRecordsPath() string { return frontRecordsPathOf(callerID()) }
+
+// frontRecordsPathOf is where the records of the caller with that id are.
+func frontRecordsPathOf(caller string) string {
 	root, err := censusRoot()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(root, "front-"+autoPrefix()+".json")
+	return filepath.Join(root, "front-"+autoPrefixOf(caller)+".json")
 }
 
-func loadFrontRecords() []frontRecord {
+func loadFrontRecords() []frontRecord { return loadFrontRecordsOf(callerID()) }
+
+// loadFrontRecordsOf is the records of the caller with that id: what a
+// process that is not that caller (the harness gate) reads about it.
+func loadFrontRecordsOf(caller string) []frontRecord {
 	var rs []frontRecord
-	if p := frontRecordsPath(); p != "" {
+	if p := frontRecordsPathOf(caller); p != "" {
 		if raw, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(raw, &rs) // unreadable: nothing to reuse, no baseline
 		}
@@ -1035,7 +1057,9 @@ func (o *frontOptions) frontAsk(ft *frontTargets, queries []string) error {
 	var doc census.Doc
 	var rs *resolved
 	var saved string
-	if r, d, ok := savedFor(ft, valid, o.savedMaxAge(), time.Now()); ok && !o.once {
+	// A BMC question needs the machines' hardware identity, which a census
+	// taken by an older build does not carry: such a census is collected again.
+	if r, d, ok := savedFor(ft, valid, o.savedMaxAge(), time.Now()); ok && !o.once && (!census.AsksBMC(qs) || d.HasHWIdentity()) {
 		doc, rs, saved = d, resolvedOf(ft, r), strings.TrimSuffix(r.JSON, ".json")+".flat"
 		frontSource, frontCollected = "saved", ""
 		if r.Key != ft.key() {

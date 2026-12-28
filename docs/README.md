@@ -16,7 +16,9 @@ does with a daemon older than itself is described once, in
 
 | Question | Document |
 |---|---|
-| What is hauntty, how is it installed, how does it compare with plain ssh? | [README](../README.md) |
+| What is hauntty, in two minutes? | [README](../README.md) |
+| What does each part do, with its commands and output? How does it compare with plain ssh? | [tour.md](tour.md) |
+| How is it installed and verified, by a person or by an agent, and what does it leave on a host? | [install.md](install.md) |
 | Where is it safe to run, and where is it not? | [SECURITY.md, trust model](../SECURITY.md#trust-model) |
 | What does a command, a flag or an error mean? | `hauntty <verb> --help`; the rule in `hauntty guide --contract`; the procedure in the [agent guide](agent-guide.md) |
 | How is a host, or a fleet, upgraded without losing work? | [agent guide](agent-guide.md) |
@@ -104,7 +106,9 @@ does with a daemon older than itself is described once, in
 
 | Path | What it is |
 |---|---|
-| [README.md](../README.md) | Overview, install, trust boundary in short, comparison, limits |
+| [README.md](../README.md) | Overview in short: what it does, what is new in the release, the trust boundary, limits, install |
+| [docs/tour.md](tour.md) | Each part with its commands and output: fleet questions, stated changes, guests, GPUs, the BMC, the census, sessions; comparison, scale, how it is tested |
+| [docs/install.md](install.md) | Installing and verifying a release, building from source, the prompt for an agent, what is left on a host |
 | [SECURITY.md](../SECURITY.md) | Reporting, supported versions, the trust model in short, known gaps, advisories |
 | [ROADMAP.md](../ROADMAP.md) | What is not built, by theme, with status |
 | [CHANGELOG.md](../CHANGELOG.md) | What changed, by release |
@@ -120,7 +124,7 @@ does with a daemon older than itself is described once, in
 | [docs/json-output.md](json-output.md) | What each verb prints with `--json` |
 | [docs/census.md](census.md) | The census: result schema, guest scope, line formats, saved censuses |
 | [docs/census-contract.md](census-contract.md) | The census data contract, generated from the code (`hauntty inventory --contract`) |
-| [docs/schema/](schema/census-v1.schema.json) | JSON Schemas of the `--json` outputs (`hauntty inventory --schema …`), generated and tested: [census](schema/census-v1.schema.json), [by-fact](schema/by-fact-v1.schema.json), [answers](schema/ask-v1.schema.json), [class table](schema/by-class-v1.schema.json), [agreements](schema/agreements-v1.schema.json), [exec](schema/exec-v1.schema.json) |
+| [docs/schema/](schema/census-v1.schema.json) | JSON Schemas of the `--json` outputs (`hauntty inventory --schema …`), generated and tested: [census](schema/census-v1.schema.json), [by-fact](schema/by-fact-v1.schema.json), [answers](schema/ask-v1.schema.json), [class table](schema/by-class-v1.schema.json), [agreements](schema/agreements-v1.schema.json), [exec](schema/exec-v1.schema.json), [ensure](schema/ensure-v1.schema.json) |
 | [docs/architecture.md](architecture.md) | How the parts fit |
 | [docs/components.md](components.md) | Which file holds what, for people changing the code |
 | [docs/adr/](adr/README.md) | Decision records: [0001](adr/0001-the-operational-loop.md) operational loop, [0002](adr/0002-footprint-inventory.md) host census, [0003](adr/0003-guest-agent-transport.md) guest-agent transport, [0004](adr/0004-client-leases.md) leases, [0005](adr/0005-staged-binaries.md) staged binaries, [0006](adr/0006-scoped-guest-census.md) scoped guest census, [0007](adr/0007-census-without-a-guest-binary.md) census without a guest binary, [0008](adr/0008-health-and-host-first-gpu-census.md) health and GPUs, [0009](adr/0009-census-data-contract.md) census data contract, [0010](adr/0010-answers-not-raw-material.md) answers instead of raw material |

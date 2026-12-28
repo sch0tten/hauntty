@@ -2,8 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,11 +13,6 @@ import (
 // The client side of push and pull: what is sent, what is checked before
 // success is reported, and what a daemon that lies about the transfer can
 // and cannot make the client do.
-
-func sha256Hex(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
-}
 
 // pushDaemon answers push the way a daemon does, except that lie, when set,
 // rewrites the answer first.

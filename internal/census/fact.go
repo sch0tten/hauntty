@@ -1685,6 +1685,9 @@ func factAreas(f fact) []string {
 // that package on the machine, a kernel fact on a machine whose kernel was
 // not read while others' were.
 func notReadForFact(f fact, machines map[string]bool, byPath map[string][]FlatEntry) map[string]bool {
+	if f.kind == "vm" {
+		return vmGPUNotRead(f, machines, byPath)
+	}
 	areas := factAreas(f)
 	if len(areas) == 0 {
 		return nil
@@ -1720,6 +1723,34 @@ func notReadForFact(f fact, machines map[string]bool, byPath map[string][]FlatEn
 		}
 		if kernelCensus && !hasKerr {
 			out[m] = true
+		}
+	}
+	return out
+}
+
+// vmGPUNotRead is, for a vm fact about guest_has_gpu or guest_gpu_type, the
+// domains of the given set whose vm line does not carry guest_has_gpu=: their
+// definition was not read for it, so they are not known to lack the fact. nil
+// for any other fact.
+func vmGPUNotRead(f fact, domains map[string]bool, byPath map[string][]FlatEntry) map[string]bool {
+	asksGPU := false
+	for _, fl := range f.fields {
+		asksGPU = asksGPU || vmGPUFields[fl.K]
+	}
+	if !asksGPU {
+		return nil
+	}
+	out := map[string]bool{}
+	for d := range domains {
+		out[d] = true
+	}
+	for _, es := range byPath {
+		for _, e := range es {
+			// The domain a vm line speaks of is the hypervisor's path and its
+			// name — which may itself hold a "/", so it is not split back out.
+			if e.Kind == "vm" && len(e.ID) > 0 && vmGPURead(e) {
+				delete(out, AskMachine(e))
+			}
 		}
 	}
 	return out

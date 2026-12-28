@@ -10,15 +10,15 @@ node02 gpu 0000:c4:00.0 vendor=1a03 device=2000 placement=host driver=ast teleme
 node02 gpu 0000:e1:00.0 "Example GPU 96G" placement=vgpu driver=nvidia vgpu=qa-n02-001,- util=0% mem=1/96G temp=35C slowdown=95C power=32/600W default=600W fan=n/a pstate=P8 link=1/5x16 reasons=0x400 flags=ok
 node02 gpu-mig 0000:41:00.0/0 profile=1g.24gb mem=0/24G
 node02 gpu-mig 0000:41:00.0/1 profile=1g.24gb mem=2/24G
-node02 vm app01 state=running agent=ok nested=guest-agent
-node02 vm cvm-a state="shut off" vcpu=8 mem_mib=32768
+node02 vm app01 state=running agent=ok nested=guest-agent guest_has_gpu=no
+node02 vm cvm-a state="shut off" vcpu=8 mem_mib=32768 guest_has_gpu=no
 node02 vm dark state=running vcpu=2 mem_mib=2048 agent=absent nested=no
-node02 vm qa-n02-001 state=running vcpu=2 mem_mib=4096 ips=198.51.100.11 agent=ok nested=guest-agent info="a hauntty is in this guest (v0.11.1 at /tmp/hauntty-agent) and predates --health, --kernel, --pkg, --unit: bypassed — the read-only script answered instead (--deploy places this build)"
-node02 vm qa-n02-002 state=running vcpu=2 mem_mib=4096 ips=198.51.100.12 agent=ok nested=guest-agent
-node02 vm qa-n02-003 state=running vcpu=2 mem_mib=4096 ips=198.51.100.13 agent=ok nested=guest-agent
-node02 vm qa-n02-004 state=running vcpu=2 mem_mib=4096 ips=198.51.100.14 agent=ok nested=guest-agent
-node02 vm qa-n02-005 state=running vcpu=2 mem_mib=4096 ips=198.51.100.15 agent=ok nested=guest-agent
-node02 vm rhel9 state=running vcpu=4 mem_mib=8192 agent=no-exec nested=guest-agent note="agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)"
+node02 vm qa-n02-001 state=running vcpu=2 mem_mib=4096 ips=198.51.100.11 agent=ok nested=guest-agent info="a hauntty is in this guest (v0.11.1 at /tmp/hauntty-agent) and predates --health, --kernel, --pkg, --unit: bypassed — the read-only script answered instead (--deploy places this build)" guest_has_gpu=yes guest_gpu_type=nvidia-558
+node02 vm qa-n02-002 state=running vcpu=2 mem_mib=4096 ips=198.51.100.12 agent=ok nested=guest-agent guest_has_gpu=no
+node02 vm qa-n02-003 state=running vcpu=2 mem_mib=4096 ips=198.51.100.13 agent=ok nested=guest-agent guest_has_gpu=no
+node02 vm qa-n02-004 state=running vcpu=2 mem_mib=4096 ips=198.51.100.14 agent=ok nested=guest-agent guest_has_gpu=no
+node02 vm qa-n02-005 state=running vcpu=2 mem_mib=4096 ips=198.51.100.15 agent=ok nested=guest-agent guest_has_gpu=no
+node02 vm rhel9 state=running vcpu=4 mem_mib=8192 agent=no-exec nested=guest-agent note="agent answers but guest-exec is disabled in this image; machine facts only, from the agent's own queries (guest-get-osinfo)" guest_has_gpu=no
 node02 port tcp/5900 qemu-system-x86 addrs=127.0.0.1 vm=app01 user=libvirt-qemu origin=unit
 node02 port tcp/5901 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-001 user=libvirt-qemu origin=unit
 node02 port tcp/5902 qemu-system-x86 addrs=127.0.0.1 vm=qa-n02-002 user=libvirt-qemu origin=unit
@@ -113,6 +113,15 @@ node03 pkg openssl version=3.0.15-1~deb12u1 mgr=dpkg ctr=redis scope=podman/syst
 node03 pkg openssl mgr=rpm status=unsupported ctr="web app" scope=podman/user owner=alice
 node03 kerr "nvme nvme<n>: I/O <n> QID <n> timeout, aborting" count=3800 prio=err
 node03 kerr "NVRM: Xid (PCI:<pci>): <n>, GPU has fallen off the bus" count=1 prio=crit injected=1
+node03 bmc 192.0.2.16 read_at=2026-12-01T17:55:00Z complete=yes join=mac redfish=1.11.0 secure_boot=off cred_bootstrap=on oem_unreadable=2 blind=1 clock_skew_s=14387
+node03 hw drive M.2#1 state=Enabled model="Example NVMe 1TB" serial=SN-0002 fw=2.0.2
+node03 hw fan FAN1 state=Enabled reading=1680 units=RPM
+node03 hw fan FAN2 state=Absent
+node03 hw memory DIMM0 state=Enabled health=OK mfr="Example RAM" serial=SN-0001 pn=EX-16G
+node03 hw memory DIMM1 state=Absent
+node03 hw system System state=Enabled health=OK blank=manufacturer,model,serial
+node03 fw BIOS version=2.04 source=system
+node03 fw BMC version=2.01.00 source=firmware_inventory updateable=yes
 node03 blind containers/docker-system not readable — docker.sock: permission denied
 node03/db01 machine complete=true root=true sudo=ok via=guest-agent tier=guest-binary hostname=db01-os os=alpine-3.20.3 kernel=6.6.58-0-virt init=openrc pkg=apk
 node03/db01 count ctr=1 ctr.system=0 ctr.user=0 ctr.k8s=1 port.tcp=1 unit.failed=0 vm=0 ctr.restarted=1

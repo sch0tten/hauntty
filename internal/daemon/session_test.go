@@ -13,6 +13,7 @@ import (
 
 // The command table holds commands in flight, not the session's history.
 func TestCommandTableDoesNotGrowWithHistory(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	const n = 25
 	for seq := 1; seq <= n; seq++ {
@@ -36,6 +37,7 @@ func TestCommandTableDoesNotGrowWithHistory(t *testing.T) {
 // entry that never ends would make the session refuse every later exec as
 // busy, and a stdin payload left on disk may be a secret.
 func TestFailedStartLeavesTheSessionUsable(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	// The pending file cannot be written: its name is taken by a directory.

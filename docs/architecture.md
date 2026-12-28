@@ -31,10 +31,11 @@ This document says how the parts fit. The rest is elsewhere:
 | `internal/census` | What the client reads from a census: the flat, by-fact, summary and class views, the diff, answers to `--ask`, agreements, and the contract registry from which the contract document and the JSON Schemas are generated. Functions of a census and explicit options; it reads no file and opens no socket |
 | `internal/osguard` | The only place that signals a process the caller holds no handle for, lists processes to choose one, or removes or renames a file. In a test binary it refuses anything the test run did not create |
 | `internal/testenv` | Imported by tests only: gives each test binary a private socket directory and `$HOME`, and confines it through `osguard`, so the suite never touches live sessions on the machine it runs on |
+| `internal/redfish` | A server's BMC read over Redfish: a GET-only HTTPS client, a bounded walk of the resource tree, and the normalised inventory (`hauntty bmc`). It knows nothing of sessions or daemons |
 | `internal/census/censustest` | Imported by tests only: the census fixtures, the golden-file comparison and the schema validator the tests of `census` and `cli` share |
 
 All of them are internal: nothing here is a Go API. `osguard` and `protocol`
-import no other package of the module, `sshx` imports only those two,
+import no other package of the module (nor does `redfish`), `sshx` imports only those two,
 `census` imports only `protocol`, where the census vocabulary it shares
 with the collectors is defined, and only `cli` imports `census`. `daemon`
 never imports `cli` or `census`. Nothing in `daemon` exits the process: the
@@ -56,9 +57,13 @@ version stamp and hands over to `internal/cli`.
    under `/bin/sh` with `nohup`, as `hauntty daemon --foreground --base-dir
    ~/.hauntty` (`--foreground`: the `nohup` already detaches it; without the
    flag the daemon starts a copy of itself in the background and returns),
-   with `--name` when `connect` was given one; `--orphan-grace` (5m by
-   default, `0` = never) is the wait of [Leases](#leases). Nobody needs to
-   run `hauntty daemon` by hand;
+   with `--name` when `connect` was given one, and `--resident-inventory`
+   when `connect` or `upgrade` was given that (off otherwise: on a
+   hypervisor the daemon then reads libvirt every `--resident-interval`,
+   60 s by default, with no request in flight:
+   [the resident inventory](security-model.md#the-resident-inventory));
+   `--orphan-grace` (5m by default, `0` = never) is the wait of
+   [Leases](#leases). Nobody needs to run `hauntty daemon` by hand;
 4. asks the host for the path of the daemon's own socket,
    `~/.hauntty/<sid>/hauntty.sock`, and refuses the session ID unless the
    socket and the two directories above it belong to the account and others
@@ -307,8 +312,12 @@ Names outside that directory:
 | operator's machine | `/tmp/hauntty-<sid>.sock` | the local end of the forward |
 | operator's machine | `~/.hauntty/targets.json` | session ID to SSH target |
 | operator's machine | `~/.hauntty/census/<label>/` | saved censuses (directories 0700, files 0600, newest 50) |
+| operator's machine | `~/.hauntty/changes/<change id>/` | the record of one `ensure` roll-out or rehearsal: the previous bytes of each file and the captured state, which `hauntty undo` works from (directories 0700, files 0600; never removed by hauntty) |
+| operator's machine | `~/.hauntty/census/ensure/` | the change specs of `ensure`, by digest, and each caller's rehearsals |
 | operator's machine | `~/.hauntty/guide.local.md` | a site's own addendum to the embedded guide, if the operator wrote one |
-| operator's machine | `~/.hauntty/guide-read`, `guide-offered`, `skew-*` | timestamps: when a guide was last printed, when it was last offered, and when a version-skew note was last printed for a caller and host; each holds back a repeat for an hour |
+| operator's machine | `~/.hauntty/guide-read`, `guide-offered`, `skew-*` | timestamps: when a guide was last printed or the harness gate last delivered the brief, when it was last offered, and when a version-skew note was last printed for a caller and host; each holds back a repeat for an hour |
+| operator's machine | `~/.hauntty/gate.jsonl` | the harness gate's log (0600): one line per refusal, note, brief delivered, brief forgotten or failure; it holds no command text |
+| operator's machine | `~/.hauntty/gate/` | one empty record (0600 in a 0700 directory) per harness session that was given the brief, named by a digest of its session id; `hauntty clean` removes those older than a week |
 
 Every command that ends gets a line in `session.log` and in `corpus.jsonl`.
 A command that ended without an exit code of its own (a withdrawal while
@@ -378,8 +387,19 @@ against an older daemon ([ADR-0002](adr/0002-footprint-inventory.md),
 On a hypervisor the daemon also holds a libvirt connection (a pure-Go
 implementation of the wire protocol; no C library, no `virsh`). Through it,
 it drives each guest's qemu-guest-agent over virtio-serial: execute, read a
-file, write a file. This path carries no session, only bounded requests and
-responses, and everything on it runs as root in the guest.
+file, write a file, and a user's authorized keys through the agent's own
+ssh calls where the guest's agent has them. This path carries no session,
+only bounded requests and responses, and everything on it runs as root in
+the guest.
+
+`hauntty ensure` and `hauntty undo` (a stated change: plan, rehearsal,
+roll-out, undo; experimental) are built on these paths and on the session's.
+The client orchestrates the ops above (exec, push, pull, guest-exec,
+guest-push, guest-pull, guest-ssh-keys); no daemon knows of a change. The
+plan, the rehearsals and the change record are on the operator's machine,
+and a machine's part of the record is on disk before that machine is
+touched, so an undo does not need the call, or the client process, that made
+the change.
 
 Three rules there are safety, not style
 ([ADR-0003](adr/0003-guest-agent-transport.md)): file writes go in 64 KiB
@@ -400,6 +420,33 @@ Where the guest has gzip, the wrapper pipes the output through gzip before
 the cut and the daemon unpacks it, so the bound counts compressed bytes;
 what a reply may unpack to has its own bound, because a guest is not
 trusted ([protocol.md, compressed replies](protocol.md#compressed-replies)).
+
+## Out-of-band inventory
+
+`hauntty bmc` reads a server from its baseboard management controller, not
+from a daemon on it: the BMC answers whether the host is up, down or
+lying. Package `redfish` walks the BMC's Redfish tree from the service root,
+breadth first and one GET at a time (a BMC's web server is small), skipping
+action targets, the schema store and the members of log-entry and signature
+collections unless `--all` is given. It turns the resources into parts by
+their `@odata.type`, never by a vendor's path names, and records every
+resource it could not read as a blind spot.
+
+The walk runs in the client's process, or, with `-s`, on that session's
+host as a staged run (`bmc --self --json`), for a BMC network only that host
+reaches. The account then travels as the staged command's stdin; no wire op
+is added. Nothing is installed on a BMC, and nothing but GET is sent to it.
+The system's UUID in the report is the SMBIOS UUID the host itself reports,
+the key on which a BMC and a censused host are the same machine.
+
+The client keeps each report it reads (`~/.hauntty/bmc/`), and `hauntty
+ask` joins the newest report of each BMC to a censused machine at answer
+time, in the client (package `census`, `Doc.JoinBMC`). The join is by the
+hardware: the SMBIOS UUID, or a MAC the BMC reports for the host's NICs
+among the MACs of the machine's physical NICs, both of which the census
+records. Never by a name. A joined report gives that machine `bmc`, `hw`
+and `fw` lines; nothing contacts a BMC during `ask`, and the daemon and the
+wire are unchanged but for the two census fields.
 
 ## Concurrency
 

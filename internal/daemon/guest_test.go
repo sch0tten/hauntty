@@ -156,6 +156,7 @@ func TestAgentExecGivesUpAtItsDeadline(t *testing.T) {
 // What the agent or libvirt could not deliver whole is said, never passed on
 // as the command's output.
 func TestAgentExecReportsWhatDidNotComeBackWhole(t *testing.T) {
+	t.Parallel()
 	t.Run("the agent's capture limit", func(t *testing.T) {
 		c, dom, agent := testGuest(t)
 		agent.captureCap = 1000
@@ -406,6 +407,7 @@ func TestAgentReadFileIsBounded(t *testing.T) {
 // its deadline once per guest that does not answer, so its bound is the
 // tighter one.
 func TestEveryAgentCallCarriesABoundedDeadline(t *testing.T) {
+	t.Parallel()
 	c, dom, agent := testGuest(t)
 	agentProbe(c.l, dom)
 	agentProbeQuick(c.l, dom, censusAgentTimeoutS)
@@ -497,6 +499,7 @@ func deployBuild(body string) *selfBinary {
 // Deploy places the build once: a guest that already holds it is not written
 // to, and a guest that holds another build gets this one.
 func TestGuestDeployIsIdempotentAndGuardedByDigest(t *testing.T) {
+	t.Parallel()
 	c, dom, agent := testGuest(t)
 	build := deployBuild("echo build one")
 	dest := agent.hostPath(defaultGuestDest)
@@ -556,6 +559,7 @@ func TestGuestDeployIsIdempotentAndGuardedByDigest(t *testing.T) {
 // A deploy that cannot be right is refused before a byte is written, and one
 // whose bytes did not arrive as sent is an error.
 func TestGuestDeployRefusals(t *testing.T) {
+	t.Parallel()
 	build := deployBuild("echo a build")
 	wrote := func(agent *fakeAgent) bool {
 		return agent.count("guest-file-open") != 0 || agent.count("guest-file-write") != 0
@@ -623,6 +627,7 @@ func TestGuestDeployRefusals(t *testing.T) {
 // agent: this build is told from another, and a file that is neither this
 // build nor root's is reported and never run.
 func TestFindGuestHaunttyOverTheAgent(t *testing.T) {
+	t.Parallel()
 	c, dom, agent := testGuest(t)
 	build := deployBuild(`[ "$1" = version ] && echo "hauntty v0.0.1 (test build)"`)
 	if bin := findGuestHauntty(c.l, dom, build.sum); bin != nil {
@@ -662,6 +667,7 @@ func TestFindGuestHaunttyOverTheAgent(t *testing.T) {
 // its digest and trust, and says that its version was not read and why: an
 // empty version alone reads as an answer.
 func TestGuestVersionThatWasNotReadIsSaid(t *testing.T) {
+	t.Parallel()
 	build := deployBuild(`[ "$1" = version ] && echo "hauntty v0.0.1 (test build)"`)
 	isVersionCommand := func(script string) bool {
 		return strings.Contains(script, "__ht_run ") && strings.HasSuffix(script, " version 2>&1")
@@ -980,6 +986,7 @@ func TestAgentCommandJSONIsASCIIAndRoundTrips(t *testing.T) {
 
 // Every way a guest exec fails carries the error_code a client branches on.
 func TestGuestExecFailuresAreClassified(t *testing.T) {
+	t.Parallel()
 	t.Run("deadline", func(t *testing.T) {
 		c, dom, _ := testGuest(t)
 		_, err := execInGuest(c, &protocol.Request{VM: dom.Name, Cmd: "sleep 30", TimeoutS: 1})

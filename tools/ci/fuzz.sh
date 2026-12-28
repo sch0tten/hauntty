@@ -3,6 +3,14 @@
 #
 #   tools/ci/fuzz.sh FuzzDecodeRequest 30s
 #   tools/ci/fuzz.sh --all 15s      every target declared in the tree, one after another
+#   FUZZ_JOBS=8 tools/ci/fuzz.sh --all 15s
+#                                   the same targets, 8 at a time, each with
+#                                   -parallel FUZZ_PARALLEL (default: the CPUs
+#                                   divided by FUZZ_JOBS, at least 1); output
+#                                   per target, in name order, once all ended.
+#                                   Wall time ~ targets/FUZZ_JOBS x duration,
+#                                   and each target gets fewer workers: a
+#                                   pre-merge smoke, not the nightly search.
 #   tools/ci/fuzz.sh --list         their names
 #   tools/ci/fuzz.sh --named-in .github/workflows/nightly.yml
 #                                   exit 1 unless that workflow's matrix names
@@ -43,9 +51,28 @@ fi
 duration=${2:?$usage}
 if [ "$target" = "--all" ]; then
   failed=""
-  for t in $(list_targets); do
-    "$0" "$t" "$duration" || failed="$failed $t"
-  done
+  jobs=${FUZZ_JOBS:-1}
+  case "$jobs" in ''|*[!0-9]*|0) echo "fuzz: FUZZ_JOBS must be a positive integer, not '$jobs'" >&2; exit 2 ;; esac
+  if [ "$jobs" -gt 1 ]; then
+    cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+    per=${FUZZ_PARALLEL:-$(( cpus / jobs ))}
+    [ "$per" -ge 1 ] 2>/dev/null || per=1
+    out=$(mktemp -d)
+    trap 'rm -rf "$out"' EXIT
+    # xargs, not `wait -n`: macOS ships bash 3.2. The single quotes are the
+    # child shell's script; its variables come from the environment.
+    # shellcheck disable=SC2016
+    list_targets | FUZZ_OUT=$out FUZZ_PER=$per FUZZ_DUR=$duration FUZZ_SELF=$0 \
+      xargs -P "$jobs" -I{} sh -c 'FUZZ_PARALLEL_FLAG="-parallel=$FUZZ_PER" "$FUZZ_SELF" "$1" "$FUZZ_DUR" > "$FUZZ_OUT/$1.log" 2>&1; echo $? > "$FUZZ_OUT/$1.rc"' _ {}
+    for t in $(list_targets); do
+      cat "$out/$t.log"
+      [ "$(cat "$out/$t.rc" 2>/dev/null)" = 0 ] || failed="$failed $t"
+    done
+  else
+    for t in $(list_targets); do
+      "$0" "$t" "$duration" || failed="$failed $t"
+    done
+  fi
   if [ -n "$failed" ]; then
     echo "fuzz: failed:$failed" >&2
     exit 1
@@ -68,8 +95,8 @@ if [ "$count" -ne 1 ]; then
 fi
 pkg=$(dirname "$files")
 
-echo "fuzz: $target in $pkg for $duration"
-if ! go test "$pkg" -run '^$' -fuzz "^${target}\$" -fuzztime "$duration"; then
+echo "fuzz: $target in $pkg for $duration${FUZZ_PARALLEL_FLAG:+ ($FUZZ_PARALLEL_FLAG)}"
+if ! go test "$pkg" -run '^$' -fuzz "^${target}\$" -fuzztime "$duration" ${FUZZ_PARALLEL_FLAG:+"$FUZZ_PARALLEL_FLAG"}; then
   echo "fuzz: $target failed; the input, if one was written, is under $pkg/testdata/fuzz/$target/" >&2
   exit 1
 fi

@@ -35,6 +35,7 @@ func serveConn(t *testing.T, d *Daemon) (cli net.Conn, served <-chan struct{}) {
 // busy, and does not hold the goroutine until the request's own deadline.
 // A wait is the case that can last a week.
 func TestHandlerEndsWhenItsClientLeaves(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	d := &Daemon{controller: c, primarySID: sess.SID}
 	d.leasesInit(time.Now())
@@ -185,7 +186,13 @@ func TestRouteTableCoversTheProtocol(t *testing.T) {
 	if got, want := strings.Join(onSession, " "), "exec input peek poll pull push read wait watch"; got != want {
 		t.Errorf("ops that act on a session = %s, want %s", got, want)
 	}
-	if got, want := strings.Join(observing, " "), "capabilities guest-list guest-pull health inventory lease list"; got != want {
+	if got, want := strings.Join(observing, " "), "capabilities guest-list guest-pull guest-ssh-keys health inventory lease list"; got != want {
 		t.Errorf("ops that are not client activity = %s, want %s", got, want)
+	}
+	// Reading a guest user's keys is an observation; adding or removing one
+	// is a client at work in the guest, as root.
+	keys := routes[protocol.OpGuestSSHKeys].activityIf
+	if keys == nil || keys(&protocol.Request{SSHAction: "get"}) || !keys(&protocol.Request{SSHAction: "add"}) || !keys(&protocol.Request{SSHAction: "remove"}) {
+		t.Error("guest-ssh-keys: only add and remove are activity")
 	}
 }

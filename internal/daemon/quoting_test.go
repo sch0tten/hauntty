@@ -18,6 +18,7 @@ import (
 // name, so the wrapper wrote its ready file and records somewhere else and
 // the session never came up.
 func TestSessionWorksUnderABaseDirWithShellCharacters(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"with space",
 		"dollar$HOME",

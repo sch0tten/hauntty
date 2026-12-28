@@ -589,6 +589,7 @@ func TestNestWritesNothingUnlessAskedToDeploy(t *testing.T) {
 // With --deploy the build is placed in a guest that lacks it, and that
 // build then takes the census, run under the guest-binary trust rule.
 func TestNestWithDeployPlacesAndRunsThisBuild(t *testing.T) {
+	t.Parallel()
 	h := newFakeHypervisor(t)
 	web := h.addGuest("web01")
 	build := deployBuild(`case "$1" in

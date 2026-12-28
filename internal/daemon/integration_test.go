@@ -168,6 +168,7 @@ func TestBackgroundProcessSurfaced(t *testing.T) {
 }
 
 func TestExitRestartsSession(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	res := runCmd(t, c, sess, 1, "exit 3", false, 10*time.Second)
@@ -239,6 +240,7 @@ func TestPromptDetectionAndAutoYes(t *testing.T) {
 }
 
 func TestSessionUsableAfterReadTimeout(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	// A `read` builtin blocks bash itself (no separate process group). A hard
@@ -265,6 +267,7 @@ func TestSessionUsableAfterReadTimeout(t *testing.T) {
 // behind it and is never sampled: no status, no prompt detection, and no
 // foreground group for its own deadline.
 func TestSamplingResumesAfterRecoveredTimeout(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	res := runCmd(t, c, sess, 1, `read -p "x" v`, false, 2*time.Second)
@@ -287,6 +290,7 @@ func TestSamplingResumesAfterRecoveredTimeout(t *testing.T) {
 }
 
 func TestSessionUsableAfterCommandTimeout(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	// An external command in its own foreground group is killed by group.
@@ -301,6 +305,7 @@ func TestSessionUsableAfterCommandTimeout(t *testing.T) {
 }
 
 func TestConcurrentSessionsNoCrosstalk(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	c := NewController(base)
 

@@ -15,6 +15,7 @@ import (
 // behaviour (once, "skip every write") that no code has. The source of the
 // module is searched for a read of each name.
 func TestStagedRunSetsOnlyVariablesTheBinaryReads(t *testing.T) {
+	t.Parallel()
 	line := stagedCommand(&protocol.StagedInfo{Path: "/tmp/hauntty-staged-1000-v-x", SHA256: "deadbeef"}, "inventory --self --json")
 	set := regexp.MustCompile(`\b(HAUNTTY_[A-Z0-9_]+)=`).FindAllStringSubmatch(line, -1)
 	if len(set) == 0 {

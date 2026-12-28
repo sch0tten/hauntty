@@ -299,13 +299,22 @@ func pushToGuest(c *virtConn, req *protocol.Request) (*protocol.GuestResult, err
 	if mode == 0 {
 		mode = 0644
 	}
+	if req.Attrs != nil {
+		if mode = req.Attrs.Mode; mode&^0o7777 != 0 {
+			return nil, fmt.Errorf("mode %#o: at most 07777", mode)
+		}
+	}
 	start := time.Now()
 	res := &protocol.GuestResult{VM: req.VM, Transport: "guest-agent"}
 
 	if ga.Exec {
-		if err := agentInstall(c.l, dom, req.Path, req.Data, mode); err != nil {
+		if err := agentInstallAs(c.l, dom, req.Path, req.Data, mode, req.Attrs, req.NoFollow); err != nil {
 			return nil, err
 		}
+	} else if req.Attrs != nil || req.NoFollow {
+		// Written in place, it could go through a symlink, and nothing could
+		// be said of its owner and mode.
+		return nil, fmt.Errorf("%s was not written: its owner and mode, and that it is no symlink, need guest-exec, which is disabled in this image", req.Path)
 	} else {
 		res.Note = "guest-exec is disabled in this image: written in place, not atomically, and the mode was left at the agent's default"
 		if err := agentWriteFile(c.l, dom, req.Path, req.Data); err != nil {
@@ -352,9 +361,28 @@ func pullFromGuest(c *virtConn, req *protocol.Request) (*protocol.GuestResult, [
 	}
 
 	start := time.Now()
+	res := &protocol.GuestResult{VM: req.VM, Transport: "guest-agent"}
+	var look *protocol.FileInfo
+	switch {
+	case req.NoFollow && ga.Exec:
+		if look, err = guestLook(c.l, dom, req.Path); err != nil {
+			return nil, nil, err
+		}
+		if look.Link != "" || look.Absent {
+			res.File, res.ElapsedS = look, time.Since(start).Seconds()
+			return res, nil, nil
+		}
+	case req.NoFollow:
+		res.Note = "guest-exec is disabled in this image: the file's owner and mode, and whether the path is a symlink, were not read"
+	}
 	data, err := agentReadFile(c.l, dom, req.Path, protocol.MaxTransferBytes)
 	if err != nil {
 		return nil, nil, err
+	}
+	if look != nil {
+		look.Size, look.SHA256 = int64(len(data)), hashBytes(data)
+		res.File, res.ElapsedS = look, time.Since(start).Seconds()
+		return res, data, nil
 	}
 	// guest-file-read carries no mode, and reporting a zero one reads as a
 	// claim about the file rather than as an absence of information.
@@ -366,14 +394,11 @@ func pullFromGuest(c *virtConn, req *protocol.Request) (*protocol.GuestResult, [
 			}
 		}
 	}
-	return &protocol.GuestResult{
-		VM:        req.VM,
-		Transport: "guest-agent",
-		ElapsedS:  time.Since(start).Seconds(),
-		File: &protocol.FileInfo{
-			Path: req.Path, Size: int64(len(data)), Mode: mode, SHA256: hashBytes(data),
-		},
-	}, data, nil
+	res.ElapsedS = time.Since(start).Seconds()
+	res.File = &protocol.FileInfo{
+		Path: req.Path, Size: int64(len(data)), Mode: mode, SHA256: hashBytes(data),
+	}
+	return res, data, nil
 }
 
 // openGuestConn opens libvirt for a request that names one guest. A request

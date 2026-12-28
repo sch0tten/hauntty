@@ -29,8 +29,10 @@ What the client does with a daemon older than itself is in
   - [Client-side `--json` shapes](#client-side---json-shapes)
 - [Staged runs](#staged-runs)
 - [`kernel --json` result schema](#kernel---json-result-schema)
+- [`bmc --json` result schema](#bmc---json-result-schema)
 - [`upgrade --json` schema](#upgrade---json-schema)
 - [`wait --until` result schema](#wait---until-result-schema)
+- [`ensure --json` and `undo --json`](#ensure---json-and-undo---json)
 
 ## Rules common to every `--json`
 
@@ -79,7 +81,8 @@ when they apply.
 | `libvirt_absent` | guest verbs, sweeps | Sent by the daemon: the host has no libvirt |
 | `guest_deadline` | `guest exec`, guest rows of sweeps and `run` | Sent by the daemon (a guest row: also when this client stopped waiting for the daemon): the command did not finish within `-t`. The daemon stopped waiting and sent nothing to stop it, so it may still be running in the guest |
 | `guest_unpack_bound` | `guest exec` | Sent by the daemon: the command ran, and its compressed output unpacks past 4 MiB |
-| `guest_reply_too_large` | `guest exec` | Sent by the daemon: libvirt refused to carry the reply (its message limit) |
+| `guest_reply_too_large` | `guest exec`; daemon, `guest-ssh-keys` | Sent by the daemon: libvirt refused to carry the reply (its message limit). For `guest-ssh-keys`: the user's key list is over 256 KiB, and none of it is returned |
+| `file_absent`, `file_denied` | daemon, `pull` and `guest-pull` | Sent by the daemon: nothing is at the path; the account may not read the file. A pull that asks for the path itself, as `ensure` does, gets an absent file as an answer and not as this error, where the daemon can look ([protocol](protocol.md#the-path-itself-and-what-a-file-is-besides-its-bytes)) |
 | `guest_channel_broken` | `guest exec` | Sent by the daemon: libvirt holds the guest's agent channel in an error state, on the hypervisor's side; every agent call is refused until it reconnects (restart libvirtd or virtqemud, reboot the guest, or restart its agent) |
 | `guest_agent_unavailable` | `guest exec` | Sent by the daemon: no agent answers, the domain has no agent channel, or the image disables `guest-exec` |
 | `guest_no_bound` | `guest exec` | Sent by the daemon: the guest lacks the tools that bound a command's output there, so the command was not run |
@@ -93,6 +96,13 @@ when they apply.
 | `census_failed`, `census_unreadable` | `inventory` | A target's census failed; a saved census could not be read |
 | `kernel_query_failed`, `kernel_log_unreadable` | `kernel` | The query failed; the kernel log could not be read |
 | `session_running`, `upgrade_failed` | `upgrade` | A session runs a command and `--force` was not given; the restart failed |
+| `spec_invalid` | `ensure` | The change spec (or the flags, or a recipe's parameters) is not valid: the message names the file and the line. Nothing was contacted |
+| `spec_missing`, `spec_mismatch` | `ensure --rehearse`, `--yes` | The change spec a plan names is no longer kept, or does not read back as itself (plan again); the change given is not the plan's |
+| `no_undo`, `not_rehearsed` | `ensure --rehearse`, `--yes` | The change has an apply and no undo, so it cannot be rehearsed; a cohort of the plan has no standing rehearsal of the same spec (the hint is the `--rehearse=<machine>` call) |
+| `undo_missing` | `undo` | The proof names no change record, or the record cannot be used: a part of it is missing, does not read back, is a symlink, or belongs to or can be written by another account. Nothing was touched |
+| `change_in_progress` | `undo` | Another call is at work on that change (its roll-out, or an undo of it). Nothing was touched |
+| `state_unwritable` | `ensure` | A plan, a spec, a rehearsal or the change record could not be written in the account's state directory. Without its change record a roll-out or a rehearsal does not start; a rehearsal that held and could not be recorded does not count |
+| `agent_ssh_disabled` | daemon, `guest-ssh-keys` | Sent by the daemon: the guest's agent does not have its ssh calls enabled. `ensure`'s ssh-key recipe takes its shell form |
 
 ## `exec --json` result schema
 
@@ -687,6 +697,63 @@ finding, not a failure. `-t` is per machine and defaults to 4 minutes, which
 is above the worst case of `kernel --self` (three reads of up to 30 s, each
 retried once: 180 s). `-s` defaults to `$HAUNTTY_SID`.
 
+## `bmc --json` result schema
+
+`hauntty bmc <address>… --json` prints `{bmcs: [report…], summary}`; `bmc
+--self --json`, the form a staged run executes, prints one report. A report
+is `redfish.Report` (`internal/redfish/report.go`); `schema` is `bmc/v1`,
+and within `v1` fields are only added. Illustrative, cut:
+
+```json
+{"bmcs":[{"schema":"bmc/v1","bmc":"192.0.2.16","via":"client","read_at":"2026-01-15T02:33:27Z","duration_ms":14003,"requests":460,
+  "tls":{"mode":"pinned","fingerprint":"sha256:3f1c…9a07"},"auth":"basic",
+  "service":{"vendor":"Example","product":"Example Redfish Server","redfish_version":"1.11.0","uuid":"…"},
+  "counts":[{"kind":"system","n":1},{"kind":"memory","n":8},{"kind":"pcie_device","n":37}],
+  "parts":[
+   {"kind":"system","path":"/redfish/v1/Systems/node03","name":"System","state":"Enabled","health":"OK",
+    "blank":["manufacturer","model","serial"],"facts":{"uuid":"22bb33cc-…","bios_version":"V2.04","power_state":"On","memory_gib":"96"}},
+   {"kind":"memory","path":"/redfish/v1/Systems/node03/Memory/DIMM0","name":"P0_CHA_DIM1","manufacturer":"Example RAM",
+    "serial":"SN-0001","part_number":"EX-16G","state":"Enabled","health":"OK","facts":{"capacity_mib":"16384","operating_mhz":"4800","type":"DDR5"}},
+   {"kind":"memory","path":"/redfish/v1/Systems/node03/Memory/DIMM2","name":"P0_CHD_DIM0","state":"Absent"},
+   {"kind":"pcie_device","path":"/redfish/v1/Chassis/node03/PCIeDevices/00_41_00","name":"00_41_00","state":"Enabled",
+    "facts":{"ids":"10de:2bb4 sub 10de:204c,10de:22e8 sub 10de:0000","link":"Gen5 x16","functions":"2","class":"DisplayController"}},
+   {"kind":"fan","path":"/redfish/v1/Chassis/node03/Thermal#/Fans/1","name":"SYS_FAN_1","state":"Absent"}],
+  "firmware":[{"component":"BMC","version":"2.01.00","source":"firmware_inventory","path":"/redfish/v1/UpdateService/FirmwareInventory/BMC","updateable":true}],
+  "bios":[{"path":"/redfish/v1/Systems/node03/Bios","registry":"…","attributes":{"…":"…"},"pending":{"FanFloor":30}}],
+  "logs":[{"path":"/redfish/v1/Managers/bmc/LogServices/SEL","name":"IPMI SEL","type":"SEL","entries":202,"max_records":4096}],
+  "sources":{"read":457,"blind_spots":[{"path":"/redfish/v1/Oem/Example/InventoryData","status":"denied","oem":true,"http":403,"error":"…"}]},
+  "complete":true,"notes":["…"],"warnings":["the BIOS or the BMC vendor has fields this account cannot read: …"]}],
+ "summary":{"bmcs":1,"complete":1,"incomplete":0,"failed":0}}
+```
+
+| Field | Meaning |
+|---|---|
+| `bmc`, `via`, `vantage` | The address as dialled; `client` (read in the client's process) or `staged-binary` (read on the session host named by `vantage`) |
+| `read_at`, `duration_ms`, `requests` | When the read started (the reader's clock), how long it took, and the GETs attempted (one the transport refused counts too) |
+| `tls` | `mode`: `verified` (chains to the system's or `--ca-file` roots and names the address), `pinned` (`--pin`), `unverified` (`--insecure`, with a warning); `fingerprint`: SHA-256 of the certificate the BMC presented |
+| `auth` | `basic` (an account was given) or `none` |
+| `service` | The service root: vendor, product, Redfish version, service UUID |
+| `counts` | Parts per kind, in the order of `parts` |
+| `parts[]` | One per thing the BMC reports. `kind` is one of `system`, `chassis`, `manager`, `cpu`, `gpu`, `accelerator` (any other processor type: FPGA, DSP, …; `facts.type` says which), `memory`, `storage_controller`, `drive`, `volume`, `pcie_slot`, `pcie_device`, `pcie_function`, `network_adapter`, `network_port`, `network_function`, `host_nic`, `bmc_nic`, `host_interface`, `usb_controller`, `usb_port`, `graphics_controller`, `power_supply`, `power`, `voltage`, `fan`, `temperature`, `sensor`, `secure_boot`, `certificate`, `account`, `protocols`, `other` (any other resource that names a manufacturer, model, serial or part number). `path` is the resource, with `#/<array>/<n>` for a member of an array inside one. `manufacturer`, `model`, `serial`, `part_number`, `sku`, `firmware` are omitted when not served; `blank` names those the BMC served as spaces or a placeholder (`N/A`, `Unknown`). `state` and `health` are Redfish `Status`. An `Absent` part keeps only its name and location. `facts` are the kind's own values as strings (a system's `uuid`, lowercased; a DIMM's `capacity_mib`; a device's `ids` as `vendor:device sub subvendor:subdevice`; a fan's `reading` and `units`; a certificate's `not_after` and `expired`) |
+| `firmware[]` | Every version the BMC reports: the firmware inventory (`source: firmware_inventory`, with `updateable` and `release_date` when served) first, then versions carried by a part (`source` is its kind: `system` for the BIOS, `manager`, `storage_controller`, `drive`, `pcie_device`, `cpu` for microcode) |
+| `bios[]` | Per system: the attribute registry, the current attributes, and `pending`: staged settings that differ from the current ones (what the next boot would apply) |
+| `logs[]` | Log services: `entries` (the count of the entries collection), `max_records`, `overwrite`, `enabled`. The entries themselves are in `resources` with `--all` |
+| `sources` | `read`: resources answered. `blind_spots[]`: `path`, `status` (`denied` 401/403, `absent` 404, `refused` 405, `truncated` past 8 MiB, `error`), `oem` (`true` for a vendor resource, under an `/Oem/` path), `http`, `error`. `unvisited` and `budget` (`resources` or `time`) when a budget ran out |
+| `complete` | `false` when any blind spot other than `absent` or a `denied` vendor (`oem`) resource, or a budget, left something unread. A denied vendor resource adds a warning instead: some BMCs keep resources that only the BIOS's own account may read |
+| `notes`, `warnings` | Plain-language remarks (a blank FRU, the BMC's clock, a slot label served twice, credential bootstrapping on the host interface); warnings also go to stderr |
+| `resources` | With `--all`: every body read, by path |
+| `error_code`, `error`, `hint` | The BMC could not be read at all: `bmc_tls_unverified` (the hint is the `--pin` to give), `bmc_unreachable`, `bmc_auth_failed`, `bmc_not_redfish`, `bmc_bad_address`, `bmc_bad_option` (a `--pin` or `--ca-file` that cannot be used), `bmc_timeout`, `bmc_staged_failed`, or a session error of the staged run (`session_busy`, …) |
+| `summary` | `complete` + `incomplete` + `failed` = `bmcs` |
+
+Every report that was read (one with no `error_code`) is also saved, with
+or without `--json`, as `~/.hauntty/bmc/<address>/<UTC>.json`: the same
+report object, one per file, without `resources`. The client saves it, a
+read from a session host included; a `--self` run never does. The newest 20
+of each BMC are kept; `--no-save` skips it. `hauntty ask` reads the newest
+of each BMC to answer `bmc`, `hw` and `fw` questions
+([census.md](census.md#bmc-reports-in-answers)). A file there that is not a
+`bmc/v1` report is skipped, and a note says so.
+
 ## `upgrade --json` schema
 
 `hauntty upgrade [targets…] --json` prints the plan; with `--yes`, the
@@ -718,6 +785,7 @@ and one `exec` of `cd -- '<cwd>'` per session. Illustrative:
 | `running_commands`, `would_refuse` | Plan: sessions running a command; `would_refuse` = `--yes` will refuse this host because `--force` was not given |
 | `sessions_restored[]` | Re-created sessions: `name`, the new `sid`, `old_sid`, `primary`, the `cwd` it had, `cwd_restored`, and a `note` when the cwd could not be restored (the session is then in its home directory) |
 | `sessions_not_restored[]` | `{name, old_sid, reason}`: a session with no name (a daemon that predates names), or a spawn that failed |
+| `resident_inventory`, `flags_carried[]` | Result, only when true or non-empty: the restarted daemon was started with `--resident-inventory`; `flags_carried` names the flags it got from the daemon it replaced (`["resident-inventory"]`) rather than from this command |
 | `not_preserved` | What no restart carries over: environment variables, shell variables, functions and aliases, background jobs, history, SIDs, seq numbers |
 | `summary` | `hosts`, `up_to_date`, `stale` (includes `no_daemon`), `unreachable`, and when non-zero `upgraded`, `refused`, `failed`, `sessions_restored`, `cwd_not_restored`, `sessions_not_restored` |
 
@@ -761,3 +829,65 @@ With `--each` or `--guests` it prints:
 **Exit status.** 0 only when every target met and, with `--guests`,
 `all_running_guests` is true; else 1. `-s` defaults to `$HAUNTTY_SID` and
 takes a SID or a name only.
+
+## `ensure --json` and `undo --json`
+
+**Experimental**: run on one site's lab machines; other systems may behave differently
+([validation](validation.md#stated-changes-ensure-undo)).
+
+`ensure` prints one of three objects, all in
+[`schema/ensure-v1.schema.json`](schema/ensure-v1.schema.json)
+(`hauntty ensure --schema`). `undo --yes --json` prints the third.
+
+**A plan** (`ensure <targets> <change> --json`):
+
+```
+{"handle":"a3","name":"syslog-remote","spec":"sha256:4ec721614549","intent":"…","for":"pkg rsyslog version=*",
+ "lines":[{"fact":"would change os=debian-13 for=\"…\"","count":3,"of":4,"machines":[…]},
+          {"fact":"not for this change reason=\"…\"","count":1,"of":4,"machines":[…]}],
+ "unread":[{"area":"the domain is shut off","machines":["hv1/web-9"]}],
+ "machines":{"hv1/app-1":{"verdict":"would-change","cohort":"os=debian-13 for=\"…\""},…},
+ "no_undo":false}
+```
+
+`verdict` is `would-change`, `already`, `cannot` (the change cannot be made
+there, or could not be taken back; `why` says which), `cannot-check`,
+`not-for` or `unread`; `native` is set where the ssh-key recipe goes through
+the agent's own calls. A cohort of hosts carries `kind=host`.
+
+**A rehearsal** (`--rehearse --json`): `{"change","record","name","spec",
+"machine","cohort","held","failed_at","why","until","proof"}`. `held` is
+true when the machine was changed, found already on a second pass, undone
+and left as found; `until` is when the rehearsal stops standing for its
+cohort.
+
+**A roll-out** (`--yes --json`, `undo --yes --json`): `{"handle","change",
+"record","name","spec","plan","undo_of","rehearsed","canaries","waves",
+"stopped","proof","not_shown","machines"}`. `canaries` names the first
+machine of each cohort; `waves` lists the machines of each wave, each canary
+a wave of its own before the others; `proof` is the lines `{{cN.proof}}`
+writes. In both objects `change` is the change id `hauntty undo` takes and
+`record` the directory of its undo data
+([security model](security-model.md#stated-changes-hauntty-ensure)). Each of
+`machines`, and a rehearsal's `proof`, is one machine's proof:
+
+| Field | Meaning |
+|---|---|
+| `machine` | The census path |
+| `outcome` | `changed` (and verified), `already` (in an undo: as it was found, nothing to do), `failed`, `unknown` (a step may still be running there, and the machine was not put back), `cannot`, `unread`, `not-started`, `unverified` (changed; a census `verify` query could not read it; in an undo: undone before, unknown once, and different now, and not touched), `undone` (an undo), `rehearsed` (a rehearsal that held) |
+| `failed_at`, `why` | The step that failed and why: `check`, `capture`, `record` (the machine's part of the change record could not be written), `write <path>`, `apply`, `validate`, `reload`, `verify`, `persist`, `check after`, `capture after`, `again` (a rehearsal's second pass), `undo` |
+| `undo` | For a machine touched and failed: `undone` (read again, and as it was found), `undo failed at <step>: …`, `undo failed: <what differs>`, `not undone: …` with why nothing was restored (something changed since this change wrote it, or what was sent may still be running), or `not shown to be as before: …` (every step of the undo went through, but the change has no `capture`, and its check command was not seen to pass with the apply in and to fail after the undo). In the proof of an `undo` the same words are in `why`, with `failed_at` `undo`; there this field is `undone`, `undone again` (taken back once more, with `--again`), `as it was found` (outcome `already`), or `differs from what was found, after an undo: …` (outcome `unverified`; `why` says how it differs) |
+| `not_compared` | In the proof of an `undo`: `true` where the state the change left was not recorded, so it was not compared before restoring, and an edit made since would have been overwritten |
+| `route` | `agent-ssh` or `shell` (ssh-key) |
+| `check_before`, `check_after` | The check command's exit code |
+| `state_before`, `state_after` | sha256 of what the capture printed (agent route: of the user's keys) |
+| `files[]` | `{"path","before","after","before_attrs","after_attrs"}`: sha256 of the previous and the written bytes, or `absent`; and the owner, group and mode before and after, as `uid=0 gid=0 mode=0644`. An attribute field is left out where the file was or is absent, and `after_attrs` also where the owner was not read after the write, because the change did not get that far. A file that was put back has a second entry, from what the undo found to what it restored |
+| `steps[]` | Every step: `{"step","at","rc","timed_out","out","error","ms","may_run","skipped"}`; `out` is the last 20 lines, and for a capture its sha256 and size; `may_run` says that what was sent may still be running; `skipped` says why a step was not run, as the reload of an undo in the same run where neither an apply nor the reload was sent. `rc` is left out where the step gave no exit code |
+| `started`, `ended` | RFC 3339, UTC |
+
+**Exit status.** A plan: 0, or 3 when a machine was not read or could not
+be checked. A rehearsal: 0 when it held, 1 when it did not. A roll-out and
+an undo: 1 when a machine is `failed`, `unknown`, `cannot` or `not-started`;
+else 3 when one is `unread` or `unverified`; else 0. The plan of an undo: 0,
+or 3 when a machine it compares again was not read. A second interrupt
+leaves at once with 128 plus the signal's number.

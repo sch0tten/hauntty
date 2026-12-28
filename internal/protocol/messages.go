@@ -1,5 +1,7 @@
 package protocol
 
+import "strings"
+
 // Request/response messages for the hauntty wire protocol.
 // Line-delimited JSON over unix socket.
 
@@ -47,6 +49,11 @@ const (
 	OpGuestDeploy = "guest-deploy" // ship this daemon's binary into a guest (the only write)
 	OpGuestPush   = "guest-push"   // write a file into a guest
 	OpGuestPull   = "guest-pull"   // read a file out of a guest
+	// OpGuestSSHKeys is the agent's own guest-ssh-{get,add,remove}-
+	// authorized-keys: a user's authorized keys, with no guest-exec and no
+	// guest-file-*. Refused with error_code agent_ssh_disabled
+	// when the guest's agent does not have them enabled.
+	OpGuestSSHKeys = "guest-ssh-keys"
 )
 
 // MaxTransferBytes caps push/pull. This is an operational-file channel —
@@ -146,17 +153,28 @@ type Request struct {
 	NoRedactStdin  bool   `json:"no_redact_stdin,omitempty"` // exec: do NOT mask the stdin payload where it shows up in recorded output (masking is the default)
 	PreserveMode   bool   `json:"preserve_mode,omitempty"`   // push: an existing destination keeps its mode; Mode applies only to a new file
 	Sudo           bool   `json:"sudo,omitempty"`            // pull: read through `sudo -n cat` when this user cannot open the file
-	WaitFile       string `json:"wait_file,omitempty"`       // wait: block until this file exists (relative = session cwd) ...
-	WaitMatch      string `json:"wait_match,omitempty"`      // wait: ... and, if set, until a line of it matches this regex (RE2)
-	StopDaemon     bool   `json:"stop_daemon,omitempty"`     // kill: permit ending the PRIMARY session while other sessions are alive, which stops the daemon and ends them all; without it that kill is refused (error_code primary_has_sessions)
+	// NoFollow, on pull and guest-pull: say what is at the path itself (see
+	// FileInfo). On push and guest-push: refuse to replace a symlink. Attrs, on
+	// push and guest-push: the file has exactly these before it is renamed into
+	// place, or nothing is written; Mode and PreserveMode are then not read. A
+	// daemon that predates them drops both, so a client sends them only to one
+	// whose pull answered with what no_follow asks for.
+	NoFollow   bool       `json:"no_follow,omitempty"`
+	Attrs      *FileAttrs `json:"attrs,omitempty"`
+	WaitFile   string     `json:"wait_file,omitempty"`   // wait: block until this file exists (relative = session cwd) ...
+	WaitMatch  string     `json:"wait_match,omitempty"`  // wait: ... and, if set, until a line of it matches this regex (RE2)
+	StopDaemon bool       `json:"stop_daemon,omitempty"` // kill: permit ending the PRIMARY session while other sessions are alive, which stops the daemon and ends them all; without it that kill is refused (error_code primary_has_sessions)
 
 	// Guest-agent ops (ADR-0003)
-	VM        string `json:"vm,omitempty"`         // guest-*: target libvirt domain (name or UUID)
-	AllVMs    bool   `json:"all_vms,omitempty"`    // guest-deploy: every running, agent-reachable guest
-	Dest      string `json:"dest,omitempty"`       // guest-deploy: path inside the guest (default /tmp/hauntty-agent)
-	NestAgent bool   `json:"nest_agent,omitempty"` // inventory: nest guests through the guest agent (read-only)
-	NestDepth int    `json:"nest_depth,omitempty"` // inventory: levels of guests to descend (a guest that is itself a hypervisor nests its own)
-	NoSudo    bool   `json:"no_sudo,omitempty"`    // inventory: never escalate; report what this identity alone can see
+	VM        string   `json:"vm,omitempty"`         // guest-*: target libvirt domain (name or UUID)
+	AllVMs    bool     `json:"all_vms,omitempty"`    // guest-deploy: every running, agent-reachable guest
+	Dest      string   `json:"dest,omitempty"`       // guest-deploy: path inside the guest (default /tmp/hauntty-agent)
+	NestAgent bool     `json:"nest_agent,omitempty"` // inventory: nest guests through the guest agent (read-only)
+	NestDepth int      `json:"nest_depth,omitempty"` // inventory: levels of guests to descend (a guest that is itself a hypervisor nests its own)
+	NoSudo    bool     `json:"no_sudo,omitempty"`    // inventory: never escalate; report what this identity alone can see
+	SSHAction string   `json:"ssh_action,omitempty"` // guest-ssh-keys: get | add | remove
+	SSHUser   string   `json:"ssh_user,omitempty"`   // guest-ssh-keys: the guest user whose authorized_keys it is
+	SSHKeys   []string `json:"ssh_keys,omitempty"`   // guest-ssh-keys add/remove: public key lines
 
 	// Scoped guest census (ADR-0006). A daemon that predates these fields
 	// ignores every one of them, which is why a client never relies on one
@@ -225,6 +243,13 @@ type Response struct {
 	VMMatch     []string     `json:"vm_match,omitempty"`
 	VMsFiltered int          `json:"vms_filtered,omitempty"`
 	Fanout      *GuestFanout `json:"fanout,omitempty"` // guest-list / guest-deploy: how the guest fan-out ran
+
+	// ResidentInventory (list): the daemon was started with
+	// --resident-inventory. It says what was asked, not that a poller runs:
+	// on a host with no libvirt socket none starts. A restart by `upgrade`
+	// or `connect --upgrade` reads it to start the new daemon the same way.
+	// Absent from a daemon that predates it, which reads as "not asked".
+	ResidentInventory bool `json:"resident_inventory,omitempty"`
 }
 
 // DeadlineWentOn is in the error of a `done` with timed_out when the command
@@ -234,6 +259,21 @@ type Response struct {
 // says "stopped" checks for it.
 const DeadlineWentOn = "went on with the rest of the command line"
 
+// One of these is in the error of a `done` with rc -1 when the shell never
+// ran the command, which is therefore not running. Of every other command
+// that ended with no exit code the daemon knows only that its shell is gone:
+// a process that ignores the hangup, or left the session, can outlive it.
+const (
+	NeverStarted = "never started; nothing was interrupted"
+	NeverRan     = "withdrawn and never ran"
+	DidNotRun    = "the command did not run"
+)
+
+// SaysNeverRan reads such an error.
+func SaysNeverRan(msg string) bool {
+	return strings.Contains(msg, NeverStarted) || strings.Contains(msg, NeverRan) || strings.Contains(msg, DidNotRun)
+}
+
 // FileInfo describes a transferred file. The sha256 is what scp does not give
 // you: verification without a second round trip, so push-verify-install is a
 // single idiom.
@@ -242,6 +282,27 @@ type FileInfo struct {
 	Size   int64  `json:"size"`
 	Mode   uint32 `json:"mode"`
 	SHA256 string `json:"sha256"`
+
+	// The answer to a pull or guest-pull with no_follow. Exactly one of Attrs,
+	// Link and Absent says what is at the path itself; none of them means that
+	// it was not looked at (an older daemon, or a guest where no command runs),
+	// and is no statement about the file.
+	Attrs  *FileAttrs `json:"attrs,omitempty"`
+	Link   string     `json:"link,omitempty"`   // the path is a symlink, and this is its target; no data
+	Absent bool       `json:"absent,omitempty"` // nothing is at the path; no data
+	// NoKeep says why a push by this daemon's account could not give a new
+	// file these attributes ("" = it can).
+	NoKeep string `json:"no_keep,omitempty"`
+}
+
+// FileAttrs is what a file is besides its bytes: its owner, its group and
+// its whole mode (07777).
+type FileAttrs struct {
+	UID  uint32 `json:"uid"`
+	GID  uint32 `json:"gid"`
+	Mode uint32 `json:"mode"`
+	// Owner is user:group by name, as the machine has them; for reading only.
+	Owner string `json:"owner,omitempty"`
 }
 
 // StagedInfo names the binary a staged run used (ADR-0005): a client-matching

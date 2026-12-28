@@ -11,6 +11,7 @@ import (
 // A deadline kills the direct child only. Here the child leaves a job holding
 // the output pipe, as sudo or su does; Run must still return.
 func TestCommandContextReturnsWhenADescendantHoldsThePipe(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	cmd := commandContext(ctx, "/bin/sh", "-c", "sleep 20 & sleep 20")

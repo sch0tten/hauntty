@@ -108,7 +108,7 @@ func TestProbeRemote(t *testing.T) {
 	if len(st.List) != 2 || st.List[0].RunningSeq != 7 || st.List[0].CWD != "/srv/build" || !st.List[1].Primary {
 		t.Errorf("sessions = %+v", st.List)
 	}
-	if cmd := h.remote()[0]; !guarded(cmd) || !strings.HasSuffix(cmd, "__ht list 2>&1; echo __HAUNTTY_VERSION__; __ht version 2>&1'") {
+	if cmd := h.remote()[0]; !guarded(cmd) || !strings.HasSuffix(cmd, "__ht list 2>&1; echo __HAUNTTY_VERSION__; __ht version 2>&1; echo __HAUNTTY_VERBOSE__; __ht list -v 2>&1'") {
 		t.Errorf("probe command: %s", cmd)
 	}
 
@@ -309,6 +309,33 @@ func TestParseRemoteProbe(t *testing.T) {
 	}
 }
 
+// The remote `list -v` says whether the daemon was started with
+// --resident-inventory, on that daemon's own line. Another daemon's line,
+// a session's text and a binary whose list has no -v do not count.
+func TestParseRemoteProbeReadsTheResidentInventoryFlag(t *testing.T) {
+	list := "* 33cc44dd  infra  ops@node03 (192.0.2.13)  seq=40  [alive]  cwd=/home/ops\n" +
+		"__HAUNTTY_VERSION__\nhauntty v0.11.5 (23a809a, 2026-12-06T00:00:00Z)\n"
+	for _, c := range []struct {
+		name    string
+		verbose string
+		want    bool
+	}{
+		{"its daemon line has the word", "  daemon 33cc44dd  v0.11.5  leases=1  orphan-grace=5m0s  resident-inventory\n", true},
+		{"its daemon line has not", "  daemon 33cc44dd  v0.11.5  leases=1  orphan-grace=5m0s\n", false},
+		{"another daemon's line has it", "  daemon 33cc44dd  v0.11.5  leases=1  orphan-grace=5m0s\n  daemon 44dd55ee  v0.11.5  leases=0  orphan-grace=5m0s  resident-inventory\n", false},
+		{"a session's cwd ends in it", "  daemon 33cc44dd  v0.11.5  leases=1  orphan-grace=5m0s\n* 33cc44dd  infra  ops@node03  seq=40  [alive]  cwd=/srv/daemon 33cc44dd resident-inventory\n", false},
+		{"a binary with no list -v", "Error: unknown shorthand flag: 'v' in -v\n", false},
+	} {
+		st := parseRemoteProbe(list + "__HAUNTTY_VERBOSE__\n" + c.verbose)
+		if st.PrimarySID != "33cc44dd" || st.ResidentInventory != c.want {
+			t.Errorf("%s: %+v, want resident %v", c.name, st, c.want)
+		}
+	}
+	if st := parseRemoteProbe(list); st.ResidentInventory {
+		t.Errorf("no verbose part: %+v", st)
+	}
+}
+
 // What a host prints is input. A line that ends right after "daemon runs "
 // carries no version: it must leave the daemon's version unknown, and must
 // not take the client down (an index out of range).
@@ -365,6 +392,13 @@ func TestDaemonStartsUnderBinSh(t *testing.T) {
 	c := daemonStartCmd("/tmp/hauntty", " --name infra")
 	if !strings.HasPrefix(c, "/bin/sh -c '") || !strings.Contains(c, "nohup /tmp/hauntty daemon --foreground") || !strings.Contains(c, "--name infra") {
 		t.Fatalf("unexpected start command: %s", c)
+	}
+	// A daemon's flags are fixed text after the name, and carry no quote
+	// that could end the /bin/sh -c '…' the line is wrapped in.
+	args := DaemonFlags{ResidentInventory: true}.args()
+	c = daemonStartCmd("/tmp/hauntty", " --name infra"+args)
+	if args != " --resident-inventory" || strings.ContainsAny(args, "'\"$`\\;&|") || !strings.Contains(c, "--base-dir ~/.hauntty --name infra --resident-inventory > ~/.hauntty/boot.out") {
+		t.Fatalf("start command with the resident inventory: args %q, line %s", args, c)
 	}
 }
 

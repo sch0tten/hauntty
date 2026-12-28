@@ -174,6 +174,7 @@ case "$*" in *"-o cat"*) printf 'a\nb\nc\n'; exit 0;; esac
 // parser did not require one; a binary MESSAGE holding newlines split one
 // entry into fragments counted as prio-6 errors.
 func TestKernelShellFailsClosed(t *testing.T) {
+	t.Parallel()
 	if r := runKernelShellWith(t, nil, true, false); r.ErrorCode != "kernel_query_failed" || !strings.Contains(r.Error, "export failed") {
 		t.Errorf("export failure read as %+v", r)
 	}
@@ -209,6 +210,7 @@ func TestKernelShellFailsClosed(t *testing.T) {
 // status, not dmesg's, so a second `dmesg -r` that failed still read "T 0 0"
 // (clean). The read failing is an F line; a read that works is still clean.
 func TestKernelShellDmesgReadFailure(t *testing.T) {
+	t.Parallel()
 	run := func(failFrom int) *protocol.KernelReport {
 		dir := t.TempDir()
 		cnt := filepath.Join(dir, "n")

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -361,7 +362,7 @@ func newFakeAgent(t testing.TB, hostname string) *fakeAgent {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range append([]string{"/bin", "/usr/local/bin"}, fakeGuestDirs...) {
+	for _, d := range append([]string{"/bin", "/usr/local/bin", "/home/ops"}, fakeGuestDirs...) {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -586,11 +587,147 @@ func init() {
 		"guest-get-host-name": func(a *fakeAgent, _ json.RawMessage) (any, error) {
 			return map[string]any{"host-name": a.hostname}, nil
 		},
+		"guest-ssh-get-authorized-keys":    (*fakeAgent).sshGet,
+		"guest-ssh-add-authorized-keys":    (*fakeAgent).sshAdd,
+		"guest-ssh-remove-authorized-keys": (*fakeAgent).sshRemove,
 		// Known to the agent and never called by hauntty; listed so that
 		// guest-info describes a whole agent.
 		"guest-file-seek":  func(*fakeAgent, json.RawMessage) (any, error) { return nil, errors.New("not modelled") },
 		"guest-file-flush": func(*fakeAgent, json.RawMessage) (any, error) { return nil, errors.New("not modelled") },
 	}
+}
+
+// The agent's ssh calls, as qga/commands-posix-ssh.c and
+// qga/commands-common-ssh.c do them (read in QEMU's master and v5.2.0):
+//
+//   - the user's home is the one of its passwd entry (here: /root, or
+//     /home/<user> for the users the guest has); an unknown user is refused
+//     with the errno text GLib gives the lookup, which can be "Success" or
+//     "No such file or directory";
+//   - get reads the whole file and fails when it cannot, a missing file
+//     included, with GLib's text of the open error; blank lines and
+//     comments are left out, lines are stripped, and the list is in the
+//     reverse order of the file;
+//   - add ignores a file it cannot read, creates ~/.ssh (0700, not its
+//     parents) when it is missing, and adds a key only when no line equals
+//     it; remove does nothing when the file is missing;
+//   - both write the lines joined with newlines, comments and blank lines
+//     kept, no newline added at the end, to a new file of mode 0600.
+var fakeGuestUsers = map[string]string{"root": "/root", "ops": "/home/ops"}
+
+func (a *fakeAgent) sshArgs(args json.RawMessage, needKeys bool) (string, []string, error) {
+	var in struct {
+		User *string  `json:"username"`
+		Keys []string `json:"keys"`
+	}
+	if err := json.Unmarshal(args, &in); err != nil || in.User == nil {
+		return "", nil, errors.New("Parameter 'username' is missing")
+	}
+	home, ok := fakeGuestUsers[*in.User]
+	if !ok {
+		return "", nil, fmt.Errorf("failed to lookup user '%s': No such file or directory", *in.User)
+	}
+	if needKeys && in.Keys == nil {
+		return "", nil, errors.New("Parameter 'keys' is missing")
+	}
+	for _, k := range in.Keys {
+		if strings.HasPrefix(k, "#") || strings.Contains(k, "\n") {
+			return "", nil, fmt.Errorf("invalid OpenSSH public key: '%s'", k)
+		}
+	}
+	return a.hostPath(home), in.Keys, nil
+}
+
+// sshLines is read_authkeys: every line of the file as it is, and none for
+// an empty file.
+func (a *fakeAgent) sshLines(home string) ([]string, error) {
+	p := filepath.Join(home, ".ssh", "authorized_keys")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		reason := err.Error()
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			reason = "No such file or directory"
+		case errors.Is(err, os.ErrPermission):
+			reason = "Permission denied"
+		}
+		guest := strings.TrimPrefix(p, a.root)
+		return nil, fmt.Errorf("failed to read '%s': Failed to open file “%s”: %s", guest, guest, reason)
+	}
+	if len(raw) == 0 {
+		return []string{}, nil
+	}
+	return strings.Split(string(raw), "\n"), nil
+}
+
+func (a *fakeAgent) sshWrite(home string, lines []string) error {
+	p := filepath.Join(home, ".ssh", "authorized_keys")
+	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		return fmt.Errorf("failed to write to '%s': %w", strings.TrimPrefix(p, a.root), err)
+	}
+	return os.Chmod(p, 0o600)
+}
+
+func (a *fakeAgent) sshGet(args json.RawMessage) (any, error) {
+	home, _, err := a.sshArgs(args, false)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := a.sshLines(home)
+	if err != nil {
+		return nil, err
+	}
+	keys := []string{}
+	for _, l := range lines {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			keys = append(keys, l)
+		}
+	}
+	slices.Reverse(keys)
+	return map[string]any{"keys": keys}, nil
+}
+
+func (a *fakeAgent) sshAdd(args json.RawMessage) (any, error) {
+	home, keys, err := a.sshArgs(args, true)
+	if err != nil {
+		return nil, err
+	}
+	have, err := a.sshLines(home)
+	if err != nil {
+		have = nil
+		if dir := filepath.Join(home, ".ssh"); os.Mkdir(dir, 0o700) != nil {
+			if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+				return nil, fmt.Errorf("failed to create directory '%s'", strings.TrimPrefix(dir, a.root))
+			}
+		}
+	}
+	for _, k := range keys {
+		if !slices.Contains(have, k) {
+			have = append(have, k)
+		}
+	}
+	return struct{}{}, a.sshWrite(home, have)
+}
+
+func (a *fakeAgent) sshRemove(args json.RawMessage) (any, error) {
+	home, keys, err := a.sshArgs(args, true)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(home, ".ssh", "authorized_keys")); err != nil {
+		return struct{}{}, nil
+	}
+	lines, err := a.sshLines(home)
+	if err != nil {
+		return nil, err
+	}
+	var kept []string
+	for _, k := range lines {
+		if !slices.Contains(keys, k) {
+			kept = append(kept, k)
+		}
+	}
+	return struct{}{}, a.sshWrite(home, kept)
 }
 
 func (a *fakeAgent) info(json.RawMessage) (any, error) {

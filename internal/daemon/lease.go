@@ -45,6 +45,10 @@ type leaseRegistry struct {
 	changes uint64
 }
 
+// leasesInit empties the lease registry and starts the orphan clock at now.
+// Start calls it once the socket is published and before the first connection
+// is accepted, so no lease or activity can be lost to it; New calls it so that
+// a daemon that is never started has a registry too.
 func (d *Daemon) leasesInit(now time.Time) {
 	d.leases.mu.Lock()
 	defer d.leases.mu.Unlock()

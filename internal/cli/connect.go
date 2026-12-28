@@ -22,6 +22,19 @@ type connectOptions struct {
 	sid      string
 	noDeploy bool
 	force    bool
+	// residentInventory: a daemon this connect starts is started with
+	// --resident-inventory. A daemon found running is left as
+	// it is, and the connect says so.
+	residentInventory bool
+	// residentTyped: --resident-inventory was on the command line. Not
+	// typed, a restart by --upgrade keeps what the old daemon had.
+	residentTyped bool
+}
+
+// residentNotStartedNote is what connect says when --resident-inventory was
+// asked of a host whose daemon was already running.
+func residentNotStartedNote(host string) string {
+	return fmt.Sprintf("note: the daemon on %s was already running and keeps the flags it was started with: --resident-inventory takes effect when a daemon is started there (a restart ends every session on the host, so it is never implicit)", host)
 }
 
 // newConnectCmd is `hauntty connect`, its flags bound to o.
@@ -51,6 +64,14 @@ never copy or replace the remote binary, even on a version mismatch — one
 short skew note is printed instead. With no daemon running, the binary is
 deployed as usual.
 
+--resident-inventory: a daemon this connect starts keeps, on a host with
+libvirt, each domain's host devices in memory (which guest has a GPU), read
+from libvirt once a minute with no request in flight and never through a
+guest agent. It is off unless asked, and a daemon that already runs is left
+as it is (a note says so): a restart is never implicit. A restart by
+--upgrade keeps it on a daemon that was started with it;
+--resident-inventory=false drops it.
+
 --sid <SID> skips steps 1-3 and forwards the socket of this account's daemon
 with that ID (~/.hauntty/<SID>/hauntty.sock on the host) directly — the escape
 hatch when the remote daemon is known and only the local forward is missing.
@@ -69,6 +90,7 @@ hauntty is SSH-only: it drives remote hosts. For work on the machine you are
 already running on, use your normal shell.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			o.residentTyped = cmd.Flags().Changed("resident-inventory")
 			return o.run(args)
 		},
 	}
@@ -76,6 +98,7 @@ already running on, use your normal shell.`,
 	cmd.Flags().StringVar(&o.name, "name", "", "Name for the primary session (default: auto-generated, e.g. spectral-willow)")
 	cmd.Flags().BoolVar(&o.upgrade, "upgrade", false, "If the running daemon is an older version, restart it to adopt the deployed binary (this ends every session on that host)")
 	cmd.Flags().BoolVar(&o.force, "force", false, "With --upgrade: restart even when a session is running a command (that command is killed)")
+	cmd.Flags().BoolVar(&o.residentInventory, "resident-inventory", false, "Start the daemon with --resident-inventory: on a host with libvirt it keeps each domain's host devices (which guest has a GPU) in memory, read from libvirt once a minute with no request in flight, never through a guest agent. Only a daemon this connect starts gets it; one already running is left as it is")
 	cmd.Flags().BoolVar(&o.noDeploy, "no-deploy", false, "If a daemon already runs on the host, never copy/replace the remote binary, even on version mismatch (env HAUNTTY_NO_DEPLOY=1)")
 	cmd.Flags().StringVar(&o.sid, "sid", "", "Forward the socket of this account's daemon with this session ID (~/.hauntty/<SID>/hauntty.sock on the host) directly — no deploy, no daemon discovery; an ID with no socket of this account there is refused")
 	return cmd
@@ -95,6 +118,9 @@ func (o *connectOptions) run(args []string) error {
 	if o.upgrade && noDeploy {
 		return fmt.Errorf("--upgrade restarts the daemon onto a freshly deployed binary; it cannot be combined with --no-deploy")
 	}
+	if o.residentInventory && o.sid != "" {
+		return fmt.Errorf("--resident-inventory is a flag of a daemon this connect starts; --sid forwards one that already runs")
+	}
 	hosts := dedupeArgs(args)
 	if len(hosts) > 1 {
 		return o.connectMulti(hosts, noDeploy)
@@ -110,11 +136,15 @@ func (o *connectOptions) run(args []string) error {
 		result, err = sshx.Forward(host, o.sid)
 	} else {
 		result, err = sshx.BootstrapWith(host, sshx.BootstrapOptions{
-			Binary: o.binary, Name: o.name, NoDeploy: noDeploy, AcceptSID: acceptReportedSID(host)})
+			Binary: o.binary, Name: o.name, NoDeploy: noDeploy, AcceptSID: acceptReportedSID(host),
+			Daemon: sshx.DaemonFlags{ResidentInventory: o.residentInventory}})
 	}
 	if err != nil {
 		return err
 	}
+	// started: this call started the daemon that is running now, at the
+	// bootstrap or by the restart below, so it has the flags of this call.
+	started := result.Started
 
 	// A reused daemon may be running an older binary than the one just
 	// deployed: that is reported, and the daemon is restarted only when
@@ -122,15 +152,20 @@ func (o *connectOptions) run(args []string) error {
 	st := queryDaemon(result.SockPath)
 	if st.Version != "" && st.Version != VersionString() {
 		if o.upgrade {
-			outcome, uerr := upgradeDaemon(host, result.SockPath, o.binary, o.name, o.force)
+			outcome, uerr := upgradeDaemon(host, result.SockPath, o.binary, o.name, o.force,
+				restartFlags{typed: sshx.DaemonFlags{ResidentInventory: o.residentInventory}, residentTyped: o.residentTyped})
 			if uerr != nil {
 				return uerr
 			}
 			result = outcome.Result
+			started = true
 			st = queryDaemon(result.SockPath)
 			fmt.Fprintf(os.Stderr, "upgraded: daemon now running %s; re-created %d of %d session(s):\n",
 				shortVersion(st.Version), len(outcome.Restored), len(outcome.Before))
 			printRestoreSummary(outcome, "   ")
+			if len(outcome.Carried) > 0 {
+				fmt.Fprintf(os.Stderr, "   %s\n", carriedNote(host, outcome.Carried))
+			}
 			fmt.Fprintf(os.Stderr, "   note: %s\n", notPreservedNote)
 		} else if result.DeploySkipped {
 			if note := shortSkewNote(st, host, true); note != "" {
@@ -141,6 +176,9 @@ func (o *connectOptions) run(args []string) error {
 		}
 	} else if o.upgrade {
 		fmt.Fprintf(os.Stderr, "already up to date (%s); nothing to upgrade\n", shortVersion(VersionString()))
+	}
+	if o.residentInventory && !started {
+		fmt.Fprintln(os.Stderr, residentNotStartedNote(host))
 	}
 
 	// --name on a daemon whose primary has another name: the named
@@ -279,9 +317,13 @@ type connectOutcome struct {
 // target's own session name (hostConnect.prefix and the host).
 func connectOne(target, name string, hc hostConnect) (*connectOutcome, error) {
 	result, err := sshx.BootstrapWith(target, sshx.BootstrapOptions{
-		Binary: hc.binary, Name: name, NoDeploy: hc.noDeploy, AcceptSID: acceptReportedSID(target), Quiet: hc.quiet})
+		Binary: hc.binary, Name: name, NoDeploy: hc.noDeploy, AcceptSID: acceptReportedSID(target), Quiet: hc.quiet,
+		Daemon: sshx.DaemonFlags{ResidentInventory: hc.residentInventory}})
 	if err != nil {
 		return nil, err
+	}
+	if hc.residentInventory && !result.Started {
+		fmt.Fprintln(os.Stderr, residentNotStartedNote(target))
 	}
 	st := queryDaemon(result.SockPath)
 	out := &connectOutcome{Target: target, SID: result.SID, Name: st.Name, Sock: result.SockPath, Status: "reused"}
@@ -422,7 +464,7 @@ func (o *connectOptions) connectMulti(hosts []string, noDeploy bool) error {
 	if o.upgrade {
 		return fmt.Errorf("--upgrade restarts one host's daemon; for several hosts use: hauntty upgrade %s", strings.Join(hosts, " "))
 	}
-	_, _, err := connectHosts(hosts, hostConnect{prefix: o.name, binary: o.binary, noDeploy: noDeploy})
+	_, _, err := connectHosts(hosts, hostConnect{prefix: o.name, binary: o.binary, noDeploy: noDeploy, residentInventory: o.residentInventory})
 	return err
 }
 
@@ -431,6 +473,9 @@ type hostConnect struct {
 	prefix   string // the sessions are <prefix>-<host> ("" = the daemon names them)
 	binary   string // the hauntty to deploy ("" = this build)
 	noDeploy bool   // never replace the binary under a running daemon
+	// residentInventory: start a daemon that has to be started with
+	// --resident-inventory (connect's flag of that name).
+	residentInventory bool
 	// once: a one-shot (--once); its sessions are gone when the output is
 	// read, so they are not advertised.
 	once bool

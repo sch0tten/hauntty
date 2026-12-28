@@ -282,7 +282,12 @@ func collectSeq(sock, sid string, seq int, deadline time.Time) (int, []string, [
 // deadline: the command gets what is left of it, and a verdict lost after
 // the ack is collected (collectSeq) rather than handed back for a re-run.
 func sessionExecBy(sock, sid, command string, deadline time.Time) (int, []string, []string, error) {
-	rc, out, errLines, err := sessionExec(sock, sid, command, budgetLeft(deadline))
+	return sessionExecInputBy(sock, sid, command, nil, deadline)
+}
+
+// sessionExecInputBy is sessionExecBy with a stdin payload (sessionExecInput).
+func sessionExecInputBy(sock, sid, command string, stdin []byte, deadline time.Time) (int, []string, []string, error) {
+	rc, out, errLines, err := sessionExecInput(sock, sid, command, stdin, budgetLeft(deadline))
 	var lv *verdictLostError
 	if errors.As(err, &lv) && lv.Seq > 0 {
 		if crc, cout, cerr, e := collectSeq(sock, sid, lv.Seq, deadline); e == nil {

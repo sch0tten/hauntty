@@ -77,10 +77,16 @@ func (d unixDialer) Dial() (net.Conn, error) {
 // permits agent commands. The returned error is the last real failure, phrased
 // for someone who has to fix it.
 func openLibvirt() (*virtConn, error) {
+	return openLibvirtAmong(libvirtSocketPaths)
+}
+
+// openLibvirtAmong is openLibvirt over a list of sockets in the caller's
+// order: the first that answers is the connection.
+func openLibvirtAmong(paths []libvirtSocket) (*virtConn, error) {
 	var lastErr error
 	seen := map[string]bool{}
 
-	for _, s := range libvirtSocketPaths {
+	for _, s := range paths {
 		real := s.path
 		if r, err := filepath.EvalSymlinks(s.path); err == nil {
 			real = r
@@ -202,32 +208,103 @@ func (c *virtConn) domains() ([]protocol.VMInfo, error) {
 	return out, nil
 }
 
-// domainDevices reads, for every domain the host defines, the host devices
-// its configuration hands it — whole PCI devices and mediated devices — from
-// libvirt's own XML. It reads configuration only; no guest is touched.
-func (c *virtConn) domainDevices() ([]domainDevices, error) {
+// domainRead is what one domain's definition says the host hands it: the
+// host devices of its <hostdev> elements, or why they are not known. Every
+// domain the host defines has one, whether it holds a device or not, so
+// that "read, and holds none" and "not read" stay two different answers
+// (an unread domain is never guest_has_gpu=no).
+type domainRead struct {
+	uuid, name string
+	id         int32    // libvirt's id of the running instance (-1 when it is not running)
+	state      string   // domainStateString; "unknown" when libvirt would not say
+	pci        []string // host PCI addresses passed through whole
+	mdev       []string // mediated-device UUIDs
+	unread     string   // "" = the definition was read; else why its host devices are not known
+}
+
+const (
+	// maxDomainHostdevs bounds the host devices kept of one domain. A
+	// definition with more is not cut short, which could drop the one card
+	// that matters: it is reported unread.
+	maxDomainHostdevs = 64
+	// maxDomainNameLen bounds a domain name kept in memory or in a note.
+	maxDomainNameLen = 255
+)
+
+// newDomainRead is the read of a domain before its definition is asked for:
+// who it is and, from DomainGetInfo, its state.
+func newDomainRead(d libvirt.Domain, state uint8, infoErr error) domainRead {
+	r := domainRead{uuid: uuidString(d.UUID), name: d.Name, id: d.ID, state: "unknown"}
+	if len(r.name) > maxDomainNameLen {
+		r.name = r.name[:maxDomainNameLen]
+	}
+	if infoErr == nil {
+		r.state = domainStateString(state)
+	}
+	return r
+}
+
+// setXML records the answer to DomainGetXMLDesc: the <hostdev> elements are
+// parsed out and nothing else of the text is kept.
+func (r *domainRead) setXML(xmlText string, err error) {
+	r.pci, r.mdev, r.unread = nil, nil, ""
+	if err != nil {
+		r.unread = "libvirt would not give its definition: " + firstLine(err.Error())
+		return
+	}
+	pci, mdev, ok := parseDomainHostdevsOK(xmlText)
+	switch {
+	case !ok:
+		r.unread = "its definition is not XML this build can read"
+	case len(pci)+len(mdev) > maxDomainHostdevs:
+		r.unread = fmt.Sprintf("its definition names more than %d host devices", maxDomainHostdevs)
+	default:
+		r.pci, r.mdev = pci, mdev
+	}
+}
+
+// domainReads reads, for every domain the host defines, the host devices its
+// configuration hands it — whole PCI devices and mediated devices — from
+// libvirt's own XML. It reads configuration only; no guest is touched. A
+// domain whose definition could not be read is in the list, marked unread.
+func (c *virtConn) domainReads() ([]domainRead, error) {
 	doms, _, err := c.l.ConnectListAllDomains(1, 0)
 	if err != nil {
 		return nil, fmt.Errorf("list domains: %w", err)
 	}
 	sort.Slice(doms, func(i, j int) bool { return doms[i].Name < doms[j].Name })
-	var out []domainDevices
+	out := make([]domainRead, 0, len(doms))
 	for _, d := range doms {
-		xmlText, err := c.l.DomainGetXMLDesc(d, 0)
-		if err != nil {
-			continue
-		}
-		pci, mdev := parseDomainHostdevs(xmlText)
-		if len(pci) == 0 && len(mdev) == 0 {
-			continue
-		}
-		dd := domainDevices{name: d.Name, pci: pci, mdev: mdev}
-		if state, _, _, _, _, err := c.l.DomainGetInfo(d); err == nil {
-			dd.running = domainStateString(state) == "running"
-		}
-		out = append(out, dd)
+		state, _, _, _, _, infoErr := c.l.DomainGetInfo(d)
+		r := newDomainRead(d, state, infoErr)
+		r.setXML(c.l.DomainGetXMLDesc(d, 0))
+		out = append(out, r)
 	}
 	return out, nil
+}
+
+// deviceHolders is the domains of reads that hold a host device, as the
+// placement of cards wants them. An unread domain holds none here: the
+// placement says so in its own note.
+func deviceHolders(reads []domainRead) []domainDevices {
+	var out []domainDevices
+	for _, r := range reads {
+		if r.unread != "" || len(r.pci) == 0 && len(r.mdev) == 0 {
+			continue
+		}
+		out = append(out, domainDevices{name: r.name, running: r.state == "running", pci: r.pci, mdev: r.mdev})
+	}
+	return out
+}
+
+// domainDevices is the domains that hold a host device (deviceHolders of
+// domainReads).
+func (c *virtConn) domainDevices() ([]domainDevices, error) {
+	reads, err := c.domainReads()
+	if err != nil {
+		return nil, err
+	}
+	return deviceHolders(reads), nil
 }
 
 // hostDomains is what this machine's libvirt says its domains hold.
@@ -235,12 +312,25 @@ type hostDomains struct {
 	hypervisor bool            // a libvirt is here: cards can be placed
 	devices    []domainDevices // the domains that hold a host device
 	note       string          // libvirt is here and could not be asked: placement is incomplete
+
+	// What the guest_has_gpu and guest_gpu_type facts are computed from:
+	// every domain's read, which libvirt socket answered, and,
+	// when some of the reads were served from the daemon's resident
+	// inventory, how many and how old the oldest of them is.
+	reads      []domainRead
+	source     string // "libvirt" | "libvirt-ro"
+	fromMemory int    // reads served from the resident inventory
+	ageS       int    // seconds since the oldest of those was read
 }
 
-// hostDomainDevices is domainDevices for this machine: nothing on a machine
-// that is no hypervisor, and a note when a libvirt is there and could not be
-// asked.
-func hostDomainDevices() hostDomains {
+// hostDomainDevicesVia is what this machine's libvirt says its domains hold:
+// nothing on a machine that is no hypervisor, and a note when a libvirt is
+// there and could not be asked. ri is the daemon's resident inventory (nil:
+// none, and every definition is read for this call). The domain list and
+// each domain's state are read for this call, as ever; a domain's
+// definition is read only when the memory cannot serve it
+// (residentInventory.serve).
+func hostDomainDevicesVia(ri *residentInventory) hostDomains {
 	c, err := openLibvirt()
 	if err != nil {
 		if errors.Is(err, errLibvirtAbsent) {
@@ -249,11 +339,35 @@ func hostDomainDevices() hostDomains {
 		return hostDomains{hypervisor: true, note: "libvirt could not be asked which domains hold a card: " + firstLine(err.Error())}
 	}
 	defer c.close()
-	doms, err := c.domainDevices()
+	return c.hostDomains(ri, time.Now())
+}
+
+// hostDomains is hostDomainDevicesVia on an open connection, at a given
+// time.
+func (c *virtConn) hostDomains(ri *residentInventory, now time.Time) hostDomains {
+	doms, _, err := c.l.ConnectListAllDomains(1, 0)
 	if err != nil {
-		return hostDomains{hypervisor: true, note: "libvirt could not be asked which domains hold a card: " + firstLine(err.Error())}
+		return hostDomains{hypervisor: true, note: "libvirt could not be asked which domains hold a card: " + firstLine(fmt.Errorf("list domains: %w", err).Error())}
 	}
-	return hostDomains{hypervisor: true, devices: doms}
+	sort.Slice(doms, func(i, j int) bool { return doms[i].Name < doms[j].Name })
+	hd := hostDomains{hypervisor: true, source: c.source(), reads: make([]domainRead, 0, len(doms))}
+	var oldest time.Duration
+	for _, d := range doms {
+		state, _, _, _, _, infoErr := c.l.DomainGetInfo(d)
+		r := newDomainRead(d, state, infoErr)
+		if age, ok := ri.serve(&r, now, residentMaxAge); ok {
+			hd.fromMemory++
+			if age > oldest {
+				oldest = age
+			}
+		} else {
+			r.setXML(c.l.DomainGetXMLDesc(d, 0))
+		}
+		hd.reads = append(hd.reads, r)
+	}
+	hd.ageS = int(oldest / time.Second)
+	hd.devices = deviceHolders(hd.reads)
+	return hd
 }
 
 // lookup resolves a domain by name, falling back to a UUID string so callers

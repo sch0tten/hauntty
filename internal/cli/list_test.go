@@ -362,3 +362,42 @@ func TestListPutsEachSkewWarningUnderItsOwnDaemon(t *testing.T) {
 		}
 	}
 }
+
+// list -v ends a daemon's line with resident-inventory when the daemon was
+// started with that flag: it is what an upgrade through the remote CLI reads
+// to start the next daemon the same way (sshx.parseRemoteProbe).
+func TestListVerboseSaysTheDaemonKeepsAResidentInventory(t *testing.T) {
+	useStateDir(t)
+	var d *scriptedDaemon
+	d = startScriptedDaemon(t, func(req *protocol.Request, c *scriptedConn) bool {
+		if req.Op != protocol.OpList {
+			return false
+		}
+		r := d.listResponse()
+		r.ResidentInventory = true
+		c.send(r)
+		return true
+	})
+	plain := startScriptedDaemon(t, nil)
+	stdout, _, err := runCLI(t, "list", "-v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var with, without string
+	for _, l := range strings.Split(stdout, "\n") {
+		if f := strings.Fields(l); len(f) >= 2 && f[0] == "daemon" {
+			switch f[1] {
+			case d.SID:
+				with = l
+			case plain.SID:
+				without = l
+			}
+		}
+	}
+	if !strings.HasSuffix(with, "  resident-inventory") {
+		t.Errorf("the daemon started with the flag: %q\n%s", with, stdout)
+	}
+	if without == "" || strings.Contains(without, "resident-inventory") {
+		t.Errorf("the daemon started without it: %q\n%s", without, stdout)
+	}
+}

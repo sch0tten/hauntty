@@ -50,15 +50,14 @@ func resolveProfile(flagVal string, getenv func(string) string, stdoutTTY bool) 
 		return "", "", &codedError{Code: "usage", Msg: fmt.Sprintf("%s %q: the profile is one of agent, human, script", from, v),
 			Hint: "hauntty --profile agent <command>   (or unset it: the profile is then detected)"}
 	}
+	agentVar, agentSays := harnessSaysAgent(getenv) // the table's order, after hauntty's own variable
 	switch {
 	case strings.TrimSpace(flagVal) != "":
 		return valid(flagVal, "--profile")
 	case strings.TrimSpace(getenv("HAUNTTY_PROFILE")) != "":
 		return valid(getenv("HAUNTTY_PROFILE"), "HAUNTTY_PROFILE")
-	case getenv("AI_AGENT") != "":
-		return profileAgent, "AI_AGENT", nil
-	case getenv("CLAUDECODE") != "":
-		return profileAgent, "CLAUDECODE", nil
+	case agentSays:
+		return profileAgent, agentVar, nil
 	case stdoutTTY:
 		return profileHuman, "stdout is a terminal", nil
 	}
@@ -83,15 +82,16 @@ func profileArg(args []string) string {
 }
 
 // machineRun says whether this invocation is hauntty talking to hauntty —
-// the daemon, a lease holder, a staged or guest-side `--self` run whose
-// output another hauntty parses. Such a run is always the script profile,
-// whatever the environment of the shell it was started from says.
+// the daemon, a lease holder, a harness hook whose stdout another program
+// parses, a staged or guest-side `--self` run whose output another hauntty
+// parses. Such a run is always the script profile, whatever the environment
+// of the shell it was started from says.
 func machineRun(args []string) bool {
 	for i, a := range args {
 		if a == "--" {
 			break
 		}
-		if a == "--self" || i == 0 && (a == "daemon" || a == "lease") {
+		if a == "--self" || i == 0 && (a == "daemon" || a == "lease" || a == "hook") {
 			return true
 		}
 	}
@@ -124,7 +124,12 @@ func currentProfile() string {
 
 // profileLine is "profile=agent (AI_AGENT)": the profile and what decided it.
 func profileLine() string {
-	return fmt.Sprintf("profile=%s (%s)", currentProfile(), activeProfileWhy)
+	return profileLineOf(currentProfile(), activeProfileWhy)
+}
+
+// profileLineOf is the profile line of profile p, decided by why.
+func profileLineOf(p, why string) string {
+	return fmt.Sprintf("profile=%s (%s)", p, why)
 }
 
 // agentProfile says whether a model is the caller.

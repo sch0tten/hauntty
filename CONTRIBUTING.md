@@ -47,7 +47,7 @@ sign-off by a person who has read it and has the right to submit it.
 
 ## Build and test
 
-Go 1.27.4 or newer (`go.mod` states the version; CI and releases use exactly
+Go 1.27.5 or newer (`go.mod` states the version; CI and releases use exactly
 that one). No C toolchain: the build is cgo-free.
 
 ```bash

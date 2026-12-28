@@ -16,6 +16,7 @@ import (
 // command's verdict read from its record, a file that appeared, a line that
 // matched. What cannot be waited for is refused at once.
 func TestRouteWaitAnswers(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	c := h.dial(t)
 	work := t.TempDir()
@@ -98,6 +99,7 @@ func TestRouteWaitAnswers(t *testing.T) {
 // thing it can wait on. One blocked wait does not hold up the others: each
 // has its own connection, and all three answer within the same second.
 func TestRouteWaitDeadlines(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	c := h.dial(t)
 	gate := filepath.Join(t.TempDir(), "gate")
@@ -261,6 +263,7 @@ func TestRouteWatchCopiesTheTerminal(t *testing.T) {
 // terminal: the shell writes to a PTY the daemon drains, and a drain blocked
 // on one watcher's full socket would freeze every command of the session.
 func TestRouteStuckWatcherDoesNotStallTheSession(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	stuck := h.dial(t)
 	stuck.send(&protocol.Request{Op: protocol.OpWatch})

@@ -110,6 +110,20 @@ func contractFleet() *Fleet {
 		protocol.VMInfo{Name: "dark", State: "running", VCPU: 2, MemMiB: 2048, Agent: &protocol.GuestAgent{Detail: "agent not answering"}},
 		protocol.VMInfo{Name: "cvm-a", State: "shut off", VCPU: 8, MemMiB: 32768},
 	)
+	// Which domain a GPU is given to, read from the definitions on the
+	// hypervisor: the holder of the mediated device, every other domain "no",
+	// and one whose definition was not read (dark), which states nothing.
+	for i := range node02.VMs {
+		switch node02.VMs[i].Name {
+		case "qa-n02-001":
+			node02.VMs[i].GuestHasGPU, node02.VMs[i].GuestGPUType = protocol.GuestGPUYes, []string{"nvidia-558"}
+		case "dark":
+			// not read
+		default:
+			node02.VMs[i].GuestHasGPU = protocol.GuestGPUNo
+		}
+	}
+	node02.Sources = append(node02.Sources, protocol.SourceInfo{Area: protocol.GuestGPUArea, Source: "libvirt", Status: "ok"})
 	for _, vm := range node02.VMs {
 		if vm.State == "running" {
 			node02.Ports = append(node02.Ports, protocol.PortInfo{Proto: "tcp", Addr: "127.0.0.1", Port: 5900 + len(node02.Ports), Comm: "qemu-system-x86", VM: vm.Name, User: "libvirt-qemu", Origin: protocol.OriginUnit})
@@ -129,7 +143,36 @@ const contractReach = "nest+agent+match=lab-*+health+kernel+pkg=ghost,openssl+un
 func contractDocFixture() Doc {
 	f := contractFleet()
 	f.Reach = contractReach
-	return Doc{Fleet: f, Reach: contractReach}
+	// The hypervisor's hardware: its NICs, and a BMC report that names one.
+	for _, m := range f.Machines {
+		if m.Hostname == "node03" {
+			m.NICMACs = []string{"02:00:00:00:00:0a", "02:00:00:00:00:0b"}
+		}
+	}
+	d := Doc{Fleet: f, Reach: contractReach}
+	d.JoinBMC([]*BMCReport{bmcFixtureReport()})
+	return d
+}
+
+// bmcFixtureReport is a BMC report in the public cast: every field of the
+// bmc, hw and fw lines, an empty DIMM slot, a fan with no reading.
+func bmcFixtureReport() *BMCReport {
+	return &BMCReport{Address: "192.0.2.16", ReadAt: "2026-12-01T17:55:00Z", Complete: true, Redfish: "1.11.0",
+		SecureBoot: "off", CredBootstrap: "on", ClockSkewS: "14387", OEMUnreadable: 2, Blind: 1,
+		HostMACs: []string{"02:00:00:00:00:0A"},
+		Parts: []BMCPart{
+			{Kind: "system", Name: "System", State: "Enabled", Health: "OK", Blank: []string{"manufacturer", "model", "serial"}},
+			{Kind: "memory", Name: "DIMM0", State: "Enabled", Health: "OK", Manufacturer: "Example RAM", PartNumber: "EX-16G", Serial: "SN-0001"},
+			{Kind: "memory", Name: "DIMM1", State: "Absent"},
+			{Kind: "drive", Name: "M.2#1", State: "Enabled", Model: "Example NVMe 1TB", Serial: "SN-0002", Firmware: "2.0.2"},
+			{Kind: "fan", Name: "FAN1", State: "Enabled", Reading: "1680", Units: "RPM"},
+			{Kind: "fan", Name: "FAN2", State: "Absent"},
+		},
+		Firmware: []BMCFirmware{
+			{Component: "BIOS", Version: "2.04", Source: "system"},
+			{Component: "BMC", Version: "2.01.00", Source: "firmware_inventory", Updateable: "yes"},
+		},
+	}
 }
 
 const contractSaved = "/home/u/.hauntty/census/x-node02+x-node03+x-gone/20261201T180000.000Z.flat"
@@ -520,7 +563,7 @@ func TestContractDocNamesTheRegistry(t *testing.T) {
 	for _, k := range kinds {
 		names = append(names, k.Name)
 	}
-	want := strings.Fields("machine count health gpu gpu-mig vm ctr svc port unit pkg kerr blind hauntty totals")
+	want := strings.Fields("machine count health gpu gpu-mig vm ctr svc port unit pkg kerr bmc hw fw blind hauntty totals")
 	if !reflect.DeepEqual(names, want) {
 		t.Errorf("kinds = %v", names)
 	}

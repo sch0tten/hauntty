@@ -71,8 +71,8 @@ func (f *flowHost) steps() bootstrapSteps {
 			}
 			return f.running, nil
 		},
-		start: func(_, _, name string) (string, error) {
-			f.calls = append(f.calls, "start:"+name)
+		start: func(_, _, name string, flags DaemonFlags) (string, error) {
+			f.calls = append(f.calls, "start:"+name+flags.args())
 			if f.startErr != nil {
 				return "", f.startErr
 			}
@@ -275,6 +275,35 @@ func TestNoDeployReusesRunningDaemonWithoutCopying(t *testing.T) {
 	}
 	if !res.DeploySkipped || res.Started || res.SID != "aaaa1111" {
 		t.Errorf("result = %+v, want DeploySkipped on aaaa1111", res)
+	}
+}
+
+// The flags of a daemon reach the start step of a daemon that is started,
+// and nothing at all when one is found running: it is reused as it is.
+func TestBootstrapPassesTheDaemonFlagsOnlyToADaemonItStarts(t *testing.T) {
+	flags := DaemonFlags{ResidentInventory: true}
+	f := &flowHost{stale: true, startSID: "0badc0de"}
+	if _, err := f.steps().bootstrap("node01.invalid", BootstrapOptions{Binary: "/bin/true", Name: "infra", Daemon: flags}); err != nil {
+		t.Fatal(err)
+	}
+	if !f.ran("start:infra --resident-inventory") {
+		t.Errorf("a started daemon did not get its flags: %v", f.calls)
+	}
+	f = &flowHost{running: "0badc0de"}
+	res, err := f.steps().bootstrap("node01.invalid", BootstrapOptions{Binary: "/bin/true", Name: "infra", Daemon: flags})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "start:") {
+			t.Errorf("a running daemon was started again for a flag: %v", f.calls)
+		}
+	}
+	if res.Started {
+		t.Errorf("result = %+v: the daemon was found running, and its flags are its own", res)
+	}
+	if got := (DaemonFlags{}).args(); got != "" {
+		t.Errorf("no flag asked, and the start line gets %q", got)
 	}
 }
 

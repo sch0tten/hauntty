@@ -100,7 +100,11 @@ func (o *listOptions) run() error {
 		}
 
 		if o.verbose {
-			fmt.Printf("  daemon %s  %s  leases=%d  orphan-grace=%s\n", sid, shortVersion(resp.DaemonVersion), resp.Leases, graceLabel(resp.OrphanGraceS))
+			resident := ""
+			if resp.ResidentInventory {
+				resident = "  resident-inventory"
+			}
+			fmt.Printf("  daemon %s  %s  leases=%d  orphan-grace=%s%s\n", sid, shortVersion(resp.DaemonVersion), resp.Leases, graceLabel(resp.OrphanGraceS), resident)
 		}
 
 		// Names and spawned IDs bound through this socket whose

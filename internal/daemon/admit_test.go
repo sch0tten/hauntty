@@ -24,6 +24,7 @@ import (
 // command only after that work, every request found the session idle: all
 // of them were admitted and queued, none refused.
 func TestConcurrentExecOnOneSessionAdmitsExactlyOne(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	// The admitted command runs until every request has been answered, so
 	// no request can arrive after it ended and be admitted to an idle

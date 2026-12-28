@@ -26,6 +26,10 @@ type BootstrapResult struct {
 type BootstrapOptions struct {
 	Binary string // local binary to deploy (default: self)
 	Name   string // primary session name for a freshly started daemon
+	// Daemon are the flags of a freshly started daemon. A daemon that is
+	// found running is reused as it is: its flags are the ones it was
+	// started with, and a restart is never implicit.
+	Daemon DaemonFlags
 	// NoDeploy: when a daemon already runs on the host, never scp/replace the
 	// remote binary — even on a version mismatch. The wire protocol is
 	// backward compatible, and the running daemon keeps its old code until a
@@ -63,7 +67,7 @@ type bootstrapSteps struct {
 	needsDeploy func(host, remotePath, localBinary string) (bool, error)
 	deploy      func(host, localBinary, remotePath string) error
 	findSession func(host, remotePath string) (string, error)
-	start       func(host, remotePath, name string) (string, error)
+	start       func(host, remotePath, name string, flags DaemonFlags) (string, error)
 	forward     func(host, sid string) (*BootstrapResult, error)
 }
 
@@ -74,7 +78,7 @@ func overSSH() bootstrapSteps {
 		needsDeploy: checkNeedsDeploy,
 		deploy:      deploy,
 		findSession: findExistingSession,
-		start:       startRemoteDaemon,
+		start:       startRemoteDaemonWith,
 		forward:     Forward,
 	}
 }
@@ -169,7 +173,7 @@ func (steps bootstrapSteps) bootstrap(host string, opts BootstrapOptions) (*Boot
 
 	// Start daemon remotely
 	fmt.Fprintf(os.Stderr, "starting hauntty daemon on %s...\n", host)
-	sid, err = steps.start(host, remotePath, opts.Name)
+	sid, err = steps.start(host, remotePath, opts.Name, opts.Daemon)
 	if err != nil {
 		return nil, fmt.Errorf("start daemon: %w", err)
 	}

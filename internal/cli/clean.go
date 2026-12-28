@@ -23,8 +23,13 @@ orphaned SSH forwarder that may still be holding it, and dropping the SID
 from the local target cache (~/.hauntty/targets.json). A dial alone is not a
 liveness test: a dead tunnel still accepts connections and only fails at
 write time. For sockets that DO answer, duplicate forwarders left by repeated
-connects are ended, keeping the newest.`,
+connects are ended, keeping the newest.
+
+It also removes the harness gate's records of sessions given the brief
+(~/.hauntty/gate/, see hauntty hook) that are older than 7 days.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// Records of the harness gate older than a week go too (gatestate.go).
+		pruneGateRecords(time.Now())
 		alive, removed, err := reapDeadSockets()
 		if err != nil {
 			return err

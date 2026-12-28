@@ -5,6 +5,164 @@ All notable changes to hauntty are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.7] - 2026-12-28
+
+The first release since 0.11.4. This entry describes what changed from
+0.11.4: versions 0.11.5 and 0.11.6 were development builds and were not
+published.
+
+### Security
+
+- **Built with Go 1.27.5.** Go 1.27.4 carries four standard-library
+  advisories that hauntty's code reaches: GO-2026-7052 (net/http2),
+  GO-2026-7051 and GO-2026-7049 (net/http) and GO-2026-7038
+  (encoding/json). The 0.11.4 binaries were built with it and are
+  affected. Go 1.27.5 or newer is needed to build (`go.mod`'s minimum).
+
+### Added
+
+- **Stated changes: `hauntty ensure` and `hauntty undo` (experimental).**
+  A fleet-wide change given as the state wanted, with a rehearsal, a staged
+  roll-out, a proof and an undo. The change is a recipe, a spec file
+  (`--spec F`; strict, refused with a line number before anything connects)
+  or the flags `--check` and `--apply` with `--verify`, `--undo` and
+  `--not-shown`. Without `--rehearse` or `--yes` it only plans: the check
+  runs on every machine and the answer, `[aN]`, groups the machines that
+  would change by cohort (OS, the answer to the change's `for` query, host or
+  guest), then `already`, `cannot apply`, `cannot check`, `not for this
+  change` and the machines not read. `--rehearse` runs the change on one
+  machine of the plan, runs it a second time (which must find nothing to
+  do), undoes it and compares the machine with what was found. `--yes`
+  rolls out only to what the plan said would change, and only to cohorts a
+  standing rehearsal of the same spec covered: every cohort's canary first,
+  each alone, then waves (`--wave`). A machine that is not changed and
+  verified, or already so, stops the next wave. `ensure` adds no sudo. Both
+  verbs need daemons of this version: beside an older daemon every change
+  of a file is `cannot apply`. What ran on real machines is in
+  [docs/validation.md](docs/validation.md#stated-changes-ensure-undo).
+- **`undone` is a comparison.** A machine that fails at a step gets its
+  files and its captured state back, validate before reload, and is read
+  again. Only a machine that is as it was found is reported `undone`: every
+  file's bytes, owner, group and mode, and the captured state, byte for
+  byte. Where nothing can show it (an apply with no captured state whose
+  check did not pass with the change in and fail after the undo), the
+  machine is `not shown to be as before`. A command in a guest cannot be
+  stopped from outside, so a guest step past its deadline, a step whose
+  answer was lost, or a host's step whose session ended under it, makes the
+  machine `unknown`: no undo is started under it and the roll-out stops.
+- **`hauntty undo '{{cN}}'`**, or `hauntty undo <change id>`, takes a
+  roll-out or a rehearsal back from its record (a plan unless `--yes`),
+  from any session of the account. Every file and the captured state are
+  first compared with what the change left, and a machine where one was
+  edited since is not touched. Where the change did not end on a machine
+  (it failed, is unknown, or the client died), no such state exists, and
+  the undo says so before it restores anything there. A machine that was
+  `unknown` once is compared again by every later undo; one that differs is
+  reported and not touched, and `--again` takes it back.
+- **Change records.** What an undo needs is in
+  `~/.hauntty/changes/<change id>/` on the operator's machine (0700, files
+  0600), each machine's part written before that machine is touched. A
+  client that dies leaves a record an undo can use. Records hold the
+  previous bytes of files and are never removed by hauntty.
+- **A file keeps its owner, group and mode** through a change and its undo,
+  unless a spec names `mode=` or `owner=`. A path that is a symlink is not
+  written through and not replaced, and a file whose owner, group or mode
+  the account could not keep is `cannot apply`, before any write. ACLs,
+  extended attributes, SELinux labels, `chattr` flags, hard links and times
+  are neither kept nor compared, and every proof about a file says so.
+- **The proof**, `[cN]`: per machine, every step with its time, the check's
+  exit before and after, the digest of the captured state, the sha256,
+  owner, group and mode of each file before and after, the change's digest
+  and the rehearsal it rests on. It ends with what it does not show.
+  `{{cN.proof}}` writes it in a report; `ensure --json` and `undo --json`
+  have a schema (`docs/schema/ensure-v1.schema.json`).
+- **Recipes** (`hauntty ensure --recipes`): `sched=<name>` (a block
+  device's I/O scheduler; `--persist` adds a udev rule), `ssh-key <user>`
+  (the public key from `--stdin-file`), `sysctl <key>=<value>`
+  (`--persist`), `unit <name> enabled|disabled|masked` and `line <path>
+  present|absent <text>`. What each one cannot do is in
+  [docs/agent-guide.md](docs/agent-guide.md#a-stated-change-ensure), with a
+  worked example of a spec written by hand: remote syslog, validated with
+  `rsyslogd -N1` before the restart.
+- **Three rules of a stated change**, in the contract and the agent guide:
+  never ship to a cohort what was not rehearsed on its canary; always
+  validate before reload; always state what the proof does not show.
+- **`hauntty bmc`: a server's hardware and firmware from its BMC
+  (experimental).** `hauntty bmc <address>` reads a baseboard management
+  controller over Redfish and reports its inventory: system, chassis and
+  BMC identity, CPUs, every memory slot (populated or absent), storage,
+  PCIe devices, network adapters, power supplies, fans, sensors, secure
+  boot and its certificates, the BMC's accounts and network protocols, BIOS
+  settings, log services and every firmware version the BMC reports. Only
+  GET is sent (the transport refuses any other method and any action
+  target) and no Redfish session is created. The account comes from
+  `--stdin-file` and is never on a command line or in the output. TLS is
+  verified, or pinned with `--pin sha256:<hex>`, or explicitly not
+  (`--insecure`, reported). `-s <session>` reads from that session's host,
+  for a BMC network only it reaches. What could not be read is a blind
+  spot, and the exit status is 1. Validated against one server's BMC; other
+  vendors' Redfish may read differently.
+- **BMC facts in `hauntty ask` (experimental)**: kinds `bmc`, `hw` and
+  `fw`, as in `hauntty ask node01 'hw memory state=Absent' 'fw BIOS
+  version<2.05'`. The answer comes from the newest saved report
+  (`~/.hauntty/bmc/`, mode 0600, never the account), joined to the machine
+  whose SMBIOS UUID it reports or whose physical NICs carry a MAC it
+  reports. Never by name: a report that matches two machines is joined to
+  none. Nothing reads a BMC during `ask`. A machine with no report joined
+  is `unread (bmc)`, never "none".
+- **The harness gate, `hauntty hook claude`.** An agent harness can run it
+  before it lets a shell command through. It reads one hook event on stdin
+  and answers in the harness's own hook format, or not at all. It refuses
+  what the brief forbids: hauntty output cut or searched by a text filter,
+  sent to a file, read as JSON the call did not ask for, or run through an
+  output-condensing wrapper. The reason is the brief's rule word for word,
+  then the call to run instead. It adds one line beside the result for what
+  it cannot decide (a loop that calls hauntty once per item, a loop over
+  items inside a guest, a repeated `ask` on the same targets), and it
+  delivers the brief on a session's first hauntty call, again after the
+  session's context is compacted or cleared. It never rewrites a command,
+  makes no network call, opens no session, and fails open: on any input or
+  state it cannot handle it gives no answer. It leaves
+  `~/.hauntty/gate.jsonl` (one row per answer, never the command) and one
+  empty record per session. `--print-settings` prints the stanza that
+  registers it; hauntty never writes a harness's configuration. It is a
+  convenience for the agent, not a security boundary.
+- **Guest GPU facts.** With `--health`, on a hypervisor, every `vm` line
+  carries `guest_has_gpu` and `guest_gpu_type`: whether the domain's
+  definition gives it a display-class card of the host, whole or as a
+  mediated device, and which. They are read from libvirt; no guest is
+  entered. A definition that was not read gives no field, never `no`, and
+  `ask`, the by-fact view and `--diff` treat it as not read.
+- **The resident inventory**, off by default
+  (`daemon --resident-inventory`, given by `connect` and `upgrade`): the
+  daemon on a hypervisor reads each domain's host devices from libvirt on an
+  interval and keeps them in memory, so a census can serve them with their
+  age. It makes no guest-agent call and lives and dies with the daemon; a
+  restart by `upgrade` keeps the flag. [docs/security-model.md](docs/security-model.md)
+  says what such a daemon reads and keeps.
+
+### Fixed
+
+- A handle file that cannot be read is refused, not read as empty, so a
+  handle in an earlier transcript cannot come to name another answer.
+- `exec --redact` masks credential headers (`Authorization`, `X-Api-Key`
+  and similar) and private keys in PEM armour, also across the blocks a
+  record is cut into.
+- The time a daemon waits for its first client starts when its socket is
+  published, not when the process starts. With a short `--orphan-grace` on
+  a loaded host, a daemon could exit before a client could connect.
+
+### Changed
+
+- `hauntty guide --contract` opens with its contents and is held under
+  132 KiB by a test.
+- A failed `pull` says which error it met: `error_code` `file_absent` or
+  `file_denied`. A failed pull from a guest also says when the agent's
+  channel is why.
+- The README is the short version. What each part does, with its commands
+  and output, moved to [docs/tour.md](docs/tour.md), and installing and
+  verifying to [docs/install.md](docs/install.md).
+
 ## [0.11.4] - 2026-12-03
 
 The first release since 0.2.0. This entry describes what changed from 0.2.0.
@@ -340,6 +498,7 @@ Initial public release.
 - Centralized command corpus log (`corpus.jsonl`) with filtering.
 - Shell-completion auto-install, SSH keepalive, version stamping.
 
+[0.11.7]: https://github.com/sch0tten/hauntty/compare/v0.11.4...v0.11.7
 [0.11.4]: https://github.com/sch0tten/hauntty/releases/tag/v0.11.4
 [0.2.0]: https://github.com/sch0tten/hauntty/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/sch0tten/hauntty/compare/v0.1.0...v0.1.1

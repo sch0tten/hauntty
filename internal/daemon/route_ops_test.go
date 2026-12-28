@@ -209,6 +209,7 @@ func TestRouteUnknownOp(t *testing.T) {
 // keeps its own sequence numbers and working directory. A name that is not
 // usable, or taken, is refused and leaves no session and no directory.
 func TestRouteSpawnNamesAndIsolation(t *testing.T) {
+	t.Parallel()
 	h := routeStart(t, 0)
 	c := h.dial(t)
 

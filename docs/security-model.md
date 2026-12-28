@@ -19,10 +19,12 @@ is in [validation.md](validation.md).
   - [Input from guests](#input-from-guests)
   - [Reading container images](#reading-container-images)
   - [Census facets and `inventory --health`](#census-facets-and-inventory---health)
+  - [The resident inventory](#the-resident-inventory)
   - [Output masking](#output-masking)
   - [`pull --sudo`](#pull---sudo)
   - [Staged binaries](#staged-binaries)
   - [`hauntty kernel`](#hauntty-kernel)
+  - [Stated changes: `hauntty ensure`](#stated-changes-hauntty-ensure)
 - [Advisory details](#advisory-details)
 
 ## The security design of this version, stated plainly
@@ -174,6 +176,16 @@ calling account, not writable by group or others, and at most 16 KiB. Anything
 else is left out, with the reason on stderr. The text is printed under a
 heading that names the file, apart from the embedded guide. No hauntty command
 writes that file, and no value a daemon reports is used in its name.
+
+The harness gate (`hauntty hook claude`) is a convenience and not a security
+boundary. It reads the command text one harness hands it and answers with a
+refusal, a note or the brief; what that answer is changes nothing about what
+the client will let that agent run. It sees only the command text: an agent
+can run anything the gate does not see, and a command line it cannot read is
+left alone. It fails open wherever it fails at all (input it cannot read or
+that is oversized, a command it cannot split, state it cannot write), and it
+writes no command text anywhere: `~/.hauntty/gate.jsonl` says which rule fired
+for which session, never what was run.
 
 ## Other local users and `/tmp`
 
@@ -662,6 +674,67 @@ units that compute on it) are as sensitive as the port census's attribution
 and travel the same way. Which parts have run on hardware that has the
 feature is in [validation.md](validation.md#health-and-gpus).
 
+### The resident inventory
+
+Everything above is done because a request asked for it. One thing is not,
+and only where it was asked for when the daemon was started: a daemon
+started with `--resident-inventory` (`connect --resident-inventory`,
+`upgrade --resident-inventory`, or `hauntty daemon --resident-inventory`)
+on a host that has a libvirt socket **reads libvirt periodically, with no
+request in flight**. It is off unless that flag is given, and a daemon that
+is already running is never restarted to get it.
+
+- **What it reads.** Once per interval (60 seconds unless
+  `--resident-interval` says otherwise, never under 10), the list of
+  domains, each domain's state, and the XML description of a domain that is
+  new, whose state or id changed, or whose last read is ten minutes old.
+  These are the calls `inventory --health` makes on request. The XML is
+  parsed for its `<hostdev>` elements (PCI addresses, mediated-device UUIDs)
+  and dropped. On libvirt's read-write socket a domain's XML can hold a
+  console password: it passes through the daemon's memory on a pass and is
+  not kept, logged or returned.
+- **What it never does.** It calls no guest agent: the poller is handed an
+  interface that has the four libvirt calls it needs and no agent or write
+  call (`residentLibvirt`), and a test fails if its source names one. It
+  enters no guest, writes nothing, starts nothing, runs no CLI, and opens
+  no port.
+- **What it holds.** One libvirt connection of its own for the daemon's
+  life, the read-only socket where that socket gives a domain's definition,
+  otherwise the read-write one. A connection to the read-write socket
+  carries the account's libvirt rights whether or not the poller uses them;
+  the same account could open it at any time. In memory: per domain UUID,
+  the name, the id and state at the read, the host devices its definition
+  names, and the time of the read; at most 500 domains (the ones past that
+  are read by each census for itself) and at most 64 devices per domain.
+  Nothing is written to disk.
+- **Who can read it.** Whoever can drive the daemon, through `inventory
+  --health`, which reads the same facts itself when the memory has none.
+  That is no wider than before: the account can read the XML itself.
+- **How long it lives.** As long as the daemon. A pass is not client
+  activity: it takes no lease and does not postpone the orphan grace, so a
+  daemon nobody holds still reaps its sessions and exits, and the inventory
+  goes with it. hauntty installs no service for it. A restart by `upgrade`
+  or `connect --upgrade` starts the next daemon with it when the old one
+  reports it was started so (`list`, `resident_inventory`), unless the call
+  says `--resident-inventory=false`. That report is one boolean that turns
+  fixed text on or off in the start line: a daemon can at most make the
+  next daemon of its own host keep or drop the inventory.
+- **What it costs the host.** Calls to libvirtd with no caller: one list
+  and one state call per domain per pass, one in flight at a time, each
+  with a deadline of five seconds and the pass with one of thirty. A call
+  that never returns ends the pass, which keeps what it had. Its connection
+  is given up, and it keeps the poller's one call slot until it returns:
+  nothing more is sent to libvirtd while a call is still out.
+  The daemon's log gets a line when the state of the inventory changes,
+  not one per pass.
+
+A census uses a held value only when it is younger than an hour and the
+domain's id and state, read live for that census, are the ones the value
+was read under; otherwise it reads the definition itself. What came from
+memory is stated with its age (`sources[]`, area `vms/gpu`, `age_s`). The
+resident inventory has not run against a real libvirt: see
+[validation.md](validation.md#health-and-gpus).
+
 ### Output masking
 
 A command's text is recorded, so a secret never belongs in it; `--stdin-file`
@@ -676,10 +749,21 @@ a URL query string. So the daemon masks, in the recorded `cmd.N/stdout` and
 - the `--stdin-file` payload, by default: the whole payload when it is 4 bytes
   or longer, and each of its lines and the value side of its `KEY=VALUE` and
   `key: value` lines that is 6 bytes or longer, each with surrounding spaces
-  and quotes trimmed;
+  and quotes trimmed. A line that is a private-key marker is not one of
+  them: it is no secret, and masked it would hide where a key the command
+  prints begins;
 - with `exec --redact`, credential-shaped text: URL `user:password@`,
   `password=` / `token=` / `api_key=` / `secret=` style parameters,
-  `"password": "…"` JSON, `--api-key` / `--password` style flags.
+  `"password": "…"` JSON, `--api-key` / `--password` style flags, and
+  credential headers (`Authorization`, `Proxy-Authorization`, `X-Api-Key`,
+  `X-Auth-Token`, `X-Amz-Security-Token`, `Private-Token`: the scheme word
+  of `Bearer`, `Basic` and `Token` is kept, the value goes up to a quote or
+  the end of the line), and private keys in PEM armour: everything between
+  a `BEGIN … PRIVATE KEY` marker and its `END` marker becomes one
+  `[REDACTED]`, over many lines or inside one line, and a block with no
+  `END` marker is masked to the end of that output. A bare key with no
+  label or armour around it (a hex string, an unarmoured base64 blob) is
+  not masked.
 
 A masked command's output is not echoed into the PTY, so `peek`, `attach` and
 the in-memory ring buffer never see the unmasked text. While the command
@@ -770,12 +854,215 @@ Guards:
 Staged files stay in `/tmp` until `hauntty uninstall` removes them or `/tmp`
 is cleaned (reboot, tmpfiles).
 
+A staged run may carry a stdin payload. `bmc -s` sends the BMC account
+that way: the request's `stdin`, which the daemon never writes to a record,
+the rule of `exec --stdin-file`. The staged binary never prints it; the
+daemon's masking of a stdin payload in recorded output applies on top, with
+its limits ([Output masking](#output-masking): a part shorter than six
+bytes alone is not masked).
+
 ### `hauntty kernel`
 
 It reads `journalctl -k` and `dmesg` (through `sudo -n` when the user
 cannot). In guests it runs either the guest's own hauntty, under the
 [guest-binary rule](#which-guest-binary-may-run-as-root), or an inline `sh`
 and `awk` query as root over the agent. Read-only.
+
+### `hauntty bmc`
+
+It is the one verb that talks to something other than a hauntty daemon: a
+server's BMC, over HTTPS, from the client's process or from a staged run on
+a session's host (`-s`). It carries the BMC account, which is often the
+BMC's administrator. What holds:
+
+- **Only GET reaches the BMC.** The transport of package `redfish` refuses
+  any other method, and any path under `/Actions/`, before a byte is sent;
+  no Redfish session is created (a POST, and state on the BMC); no `$expand`,
+  no `If-Match`. A link's query is dropped, and a `nextLink` the BMC serves is
+  followed only under the same rules and only when its query pages
+  (`$skip`, `$top`). A test serves a fake BMC and fails on any other request,
+  and a source test keeps the write methods out of the package. GET is
+  read-only by the Redfish specification; a BMC that changed state on a GET
+  would break it, and nothing here can prevent that. The BMC sees the reads
+  in its own logs as the account's activity, if it logs reads at all.
+- **The account goes only to the address typed, over TLS.** `http://` is
+  refused, no proxy is used, and a redirect to another host or port is not
+  followed. The certificate must chain to the system's roots (or
+  `--ca-file`) and name the address, or match a `--pin`. Before a
+  certificate is accepted, nothing is sent; the refusal names the
+  fingerprint the BMC presented so that the operator can check it and pin
+  it. `--insecure` sends the account to whatever answers at the address,
+  and the report says `tls: unverified`.
+- **The account is never recorded.** It comes from `--stdin-file`, never
+  from the command line; it is not in an error, a warning or the report. In
+  a staged run it is the command's stdin payload (above). It travels as an
+  HTTP Basic header on every request, so every request carries it (inside
+  TLS).
+- **What a BMC serves is untrusted text.** The text form escapes every
+  string of the report before it reaches a terminal (with `-s`, the whole
+  report came from another host), like text from a daemon. Bodies are bounded (8 MiB each), the walk is bounded in resources
+  and time, links are followed on the same BMC only, and a staged run's
+  report is parsed as data.
+- **A report is sensitive.** It holds serial numbers, MAC addresses, the
+  BMC's account names and the BIOS settings. `-o` writes it mode `0600`.
+- **Every read is kept, on the client.** Unless `--no-save` is typed, the
+  client writes each report it read to `~/.hauntty/bmc/<address>/<UTC>.json`:
+  mode `0600`, in directories of mode `0700` under `~/.hauntty`, the newest
+  20 of each BMC, without the `--all` resource bodies. The store holds what
+  a report holds (serials, MACs, account names, BIOS settings) and never the
+  account, which no report carries. A `--self` run, on a session host, never
+  writes it.
+- **`hauntty ask` reads the store and never contacts a BMC.** It needs no
+  account and sends nothing. Only regular files are read; one that is not a
+  `bmc/v1` report is skipped and named. Text from a saved report is still
+  what a BMC served: it is untrusted, quoted on flat lines and escaped in
+  answers like any census value. Anyone who can write the store can make an
+  answer say anything about a machine's hardware; the store is the
+  account's, like the rest of `~/.hauntty`.
+- **The census carries hardware identifiers.** To join a report to a
+  machine, every census now records the MACs of the machine's physical NICs
+  (`nic_macs`, readable by any account) and, where the account may read
+  `/sys/class/dmi/id/product_uuid` (root on most Linux hosts), the SMBIOS
+  UUID (`hw_uuid`). Both are in every saved census and its `--json`, not in
+  the flat lines.
+
+### Stated changes: `hauntty ensure`
+
+**Experimental**: run on one site's lab machines; other systems may behave differently
+([validation](validation.md#stated-changes-ensure-undo)).
+
+`ensure` writes files and runs commands on many machines at once, and `undo`
+does so to take a change back, so what they can and cannot be made to do is
+stated here.
+
+**It adds no reach.** Every step is an op the client already had: a command
+in the caller's own session on a host (in a subshell, as that session's
+user), `push` and `pull` on a host, `guest-exec`, `guest-push` and
+`guest-pull` in a guest (as root, over the agent), and one new guest op,
+`guest-ssh-keys`. `ensure` never adds `sudo`, not even to read: a host's
+file the session's user may not read is `cannot apply` in the plan, and so
+is one that user could not give its owner, group and mode back; a directory
+that user cannot write in is a failure at the write step. Whoever can run
+`ensure` can already run those ops: it is the operator of the client, with
+the client's sessions ([who may drive a daemon](#who-may-drive-a-daemon)).
+
+**What it can be made to do, and what not.**
+
+- It writes the files and runs the commands of the change it was given,
+  and nothing else. The change spec is read on the operator's machine and refused
+  whole, with a line number, before anything connects: paths are absolute
+  and clean, with no quote, `$`, backslash or newline; a file's owner is a
+  user name; a `from=` file is a regular file of at most 1 MiB; a recipe's
+  parameters are checked against narrow patterns (a scheduler name, a
+  sysctl key and value, a unit name, a user name, one public key line) and
+  are quoted for the shell.
+- A roll-out changes only machines a plan of the same caller named, within
+  15 minutes, for the same spec digest, and only cohorts a rehearsal of that
+  spec covered; hosts and guests are cohorts apart. Another caller's plan is
+  refused by name, as every handle is. These checks keep a caller from
+  mistakes. They are not an authorization: whoever can write the account's
+  state directory can satisfy them.
+- An undo is not bound to the caller: any session of the account may ask for
+  it, at any time, by the proof or the change id. The authority is the
+  record. It is used only when its directory and files belong to the account
+  and no other can write them, never through a symlink, and only when all of
+  it reads back.
+- A machine's own text never chooses what runs: a check is read for its exit
+  code and its last lines, the captured state is fed back to the same
+  machine's undo on stdin (in a guest inside a quoted `printf`; the client
+  never evaluates it), and the keys `guest-ssh-keys` reads back are only
+  compared.
+- It says `undone` only of a machine that was read again and is as it was
+  found: bytes, owner, group and mode of every file, and the captured state.
+  With no captured state, that an apply was undone rests on the check
+  command alone, which must pass with the apply in and fail after the undo;
+  otherwise the machine is `not shown to be as before`.
+- It does not change whose a file is, or its mode, unless the change spec
+  says so. The daemon sets the owner, group and mode, kept or named by the
+  change spec, on the temporary file before the rename, or nothing is written, and
+  the file is read again after the change; no command changes the owner or
+  mode of a path. A host's file the session's account could not keep so, or
+  could not give the owner named, is `cannot apply`. ACLs, extended attributes, SELinux labels, `chattr` flags,
+  hard links and times are neither kept nor compared: a file that depends on
+  one of them can lose it, and the machine still reads as undone.
+- It restores nothing over an edit: when a file or the captured state is no
+  longer as the change left it, that machine is left as it is, by the undo
+  a failed roll-out or rehearsal runs by itself too. The exception
+  is a machine where the state the change left was not recorded (the apply
+  failed or its end was not seen, or an earlier undo failed): an edit of
+  that state made since cannot be detected and is overwritten. The undo's
+  plan names those machines, and so does its result. The comparison comes
+  before the write and is not one step with it: an edit made in between is
+  overwritten.
+- A machine that was `unknown` once and is undone is only read by a later
+  undo. When it differs from what was found, the undo cannot tell a command
+  that landed late from the same change made again on purpose: it says so,
+  and takes the machine back only when `--again` was typed.
+- It writes to no path that is a symlink: the plan refuses it and names the
+  target, and the write looks again just before the rename. Two gaps stay.
+  Only the last part of the path is looked at: a symlinked directory on the
+  way is followed. And a look is not one step with what follows it: a
+  symlink put in place after it is replaced by the rename (what it points at
+  is not touched), and followed by a read. In a guest these run as root, so a guest user who can write in a directory on the
+  path could redirect them; do not point a change at a path in a directory a
+  user you do not trust can write. The ssh-key recipe's shell form writes in
+  the user's own `~/.ssh`, and has this race.
+- Where the path itself cannot be looked at (a guest that disables
+  guest-exec, a daemon older than the client), no file is changed. A file
+  there whose bytes are as wanted can be reported `already` although it was
+  read through a symlink.
+- A command in a guest cannot be stopped from outside. One past its deadline
+  may go on as root, and the machine is then `unknown`, never `undone`. So is
+  a host whose session shell went away under a step: the step can outlive it.
+- The ssh-key recipe takes a public key from `--stdin-file`; a file that
+  holds a private key is refused before anything is read into a command.
+  The public key is part of the change spec, and so of its records.
+
+**What is recorded, and where.** On the operator's machine, files `0600` in
+`0700` directories:
+
+- `~/.hauntty/changes/<change id>/`, one directory per roll-out and per
+  rehearsal: the change spec, and for each machine the previous bytes of
+  every file of the change and the state it captured, which is what an undo
+  needs. It is written before the machine is touched. hauntty never removes
+  these records, also after an undo;
+- `~/.hauntty/census/ensure/`: each spec by its digest, and the caller's
+  rehearsals (they stand for 4 hours).
+
+They are records of the account, not tamper-evident, and contain whatever
+the files held, so a change of a file that holds a secret keeps that secret
+there: do not use `ensure` for such a file, or remove its change record when
+no undo will be needed. The plan and the proof are handles
+(`handles.json`).
+
+No previous bytes of a file are kept on a machine. On a host each step is a
+command of the caller's session and is recorded there like any other
+(`cmdline`, `stdout`, `session.log`, the corpus), with a first line that
+names the step (`: 'hauntty ensure: <step>'`): what a `capture` prints is in
+that record, and what the undo gets on its stdin is not. In a guest nothing
+is recorded, but hauntty gives a guest's command no stdin, so the captured
+state is part of the undo's command line: while it runs, every user of the
+guest who can list processes can read it. A state that would make that line
+longer than 120 KiB is refused before the machine is touched. Do not capture
+a secret.
+
+**`guest-ssh-keys`.** The agent's `guest-ssh-get-authorized-keys`, `-add-`
+and `-remove-` rewrite `~user/.ssh/authorized_keys` as root, creating
+`~/.ssh` (0700) and the file (0600) owned by the user. The daemon uses them
+only when `guest-info` lists them enabled, under the transport's deadline;
+a request whose action, user or keys are malformed is refused before
+libvirt is opened. A guest image that disables guest-exec and guest-file-*
+but leaves these on is reachable for keys and nothing else. Three limits:
+
+- The agent answers with the whole key file, and its call has no argument
+  that bounds it. The daemon refuses a reply over 256 KiB before decoding
+  it, but it has crossed the agent channel by then: a guest user whose key
+  file makes a reply over libvirt's 10 MiB buffer could make libvirt drop
+  that guest's agent channel until it reconnects.
+- The agent replaces a key file that is a symlink, and hauntty cannot see
+  through this route that it was one.
+- An undo removes the key and compares the list of keys. A `~/.ssh` or a key
+  file the agent created, and the mode 0600 it set, stay.
 
 ## Advisory details
 

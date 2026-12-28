@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 
@@ -68,12 +69,14 @@ var routes = map[string]route{
 	protocol.OpList:        {observe: true, run: answer(func(d *Daemon, p *peer, _ *Session, _ *protocol.Request) { d.handleList(p.enc) })},
 	protocol.OpHealth:      {observe: true, run: answer(func(_ *Daemon, p *peer, _ *Session, _ *protocol.Request) { serveHealth(p.enc) })},
 	protocol.OpCaps:        {observe: true, run: answer(func(_ *Daemon, p *peer, _ *Session, _ *protocol.Request) { serveCaps(p.enc) })},
-	protocol.OpInventory:   {observe: true, activityIf: func(r *protocol.Request) bool { return r.NestDeploy }, check: censusCheck, run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveInventory(p.enc, r) })},
+	protocol.OpInventory:   {observe: true, activityIf: func(r *protocol.Request) bool { return r.NestDeploy }, check: censusCheck, run: answer(func(d *Daemon, p *peer, _ *Session, r *protocol.Request) { serveInventory(p.enc, r, d.resident) })},
 	protocol.OpGuestList:   {observe: true, run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestList(p.enc, r) })},
 	protocol.OpGuestExec:   {run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestExec(p.enc, r) })},
 	protocol.OpGuestDeploy: {run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestDeploy(p.enc, r) })},
 	protocol.OpGuestPush:   {run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestPush(p.enc, r) })},
 	protocol.OpGuestPull:   {observe: true, run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestPull(p.enc, r) })},
+	protocol.OpGuestSSHKeys: {activityIf: func(r *protocol.Request) bool { return r.SSHAction != "get" }, observe: true, check: checkSSHKeysRequest,
+		run: answer(func(_ *Daemon, p *peer, _ *Session, r *protocol.Request) { serveGuestSSHKeys(p.enc, r) })},
 }
 
 // timeoutCheck refuses an op whose timeout_s a daemon does not accept, in
@@ -236,7 +239,14 @@ func servePush(enc *protocol.Encoder, sess *Session, req *protocol.Request) {
 func servePull(enc *protocol.Encoder, sess *Session, req *protocol.Request) {
 	info, data, err := handlePullFile(sess, req)
 	if err != nil {
-		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error()})
+		code := ""
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			code = protocol.ErrFileAbsent
+		case errors.Is(err, fs.ErrPermission):
+			code = protocol.ErrFileDenied
+		}
+		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error(), ErrorCode: code})
 		return
 	}
 	enc.Encode(&protocol.Response{Op: protocol.OpOK, File: info, Data: data})
@@ -250,12 +260,13 @@ func serveCaps(enc *protocol.Encoder) {
 	enc.Encode(&protocol.Response{Op: protocol.OpCaps, Caps: gatherCapabilities()})
 }
 
-func serveInventory(enc *protocol.Encoder, req *protocol.Request) {
+func serveInventory(enc *protocol.Encoder, req *protocol.Request, resident *residentInventory) {
 	opts, err := censusOptsFromRequest(req)
 	if err != nil {
 		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error(), ErrorCode: "usage"})
 		return
 	}
+	opts.resident = resident
 	enc.Encode(&protocol.Response{Op: protocol.OpInventory, Inventory: Census(opts)})
 }
 
@@ -303,10 +314,19 @@ func serveGuestPush(enc *protocol.Encoder, req *protocol.Request) {
 	enc.Encode(&protocol.Response{Op: protocol.OpOK, Guest: res, File: res.File})
 }
 
+func serveGuestSSHKeys(enc *protocol.Encoder, req *protocol.Request) {
+	res, err := handleGuestSSHKeys(req)
+	if err != nil {
+		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error(), ErrorCode: guestErrorCode(err)})
+		return
+	}
+	enc.Encode(&protocol.Response{Op: protocol.OpOK, Guest: res})
+}
+
 func serveGuestPull(enc *protocol.Encoder, req *protocol.Request) {
 	res, data, err := handleGuestPull(req)
 	if err != nil {
-		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error()})
+		enc.Encode(&protocol.Response{Op: protocol.OpError, Error: err.Error(), ErrorCode: guestErrorCode(err)})
 		return
 	}
 	enc.Encode(&protocol.Response{Op: protocol.OpOK, Guest: res, File: res.File, Data: data})

@@ -43,7 +43,7 @@ const outputBudgetDefault = 24 << 10
 // formatFlags are the flags that name an output shape: with any of them the
 // agent profile's defaults stand down.
 var formatFlags = map[string]bool{"--json": true, "--raw": true, "--stdout-only": true, "--flat": true, "--tree": true, "--summary": true,
-	"--per-machine": true, "--contract": true, "--schema": true, "--help": true, "-h": true, "--full": true, "--version": true, "--keys": true}
+	"--per-machine": true, "--contract": true, "--schema": true, "--help": true, "-h": true, "--full": true, "--version": true, "--keys": true, "--recipes": true}
 
 // boundedFormats are the explicit shapes the budget still bounds in the
 // agent profile: text an agent reads, as long as a census.
@@ -66,6 +66,7 @@ func onlyBoundedFormats(args []string) bool {
 // plainVerbs print documents or talk to a terminal: never captured.
 var plainVerbs = map[string]bool{"guide": true, "agent-guide": true, "contract": true, "version": true, "help": true, "completion": true,
 	"fill":   true, // its stdout is the report: never cut, never followed by a hint
+	"hook":   true, // its stdout is one JSON answer to an agent harness
 	"attach": true, "daemon": true, "lease": true, "__complete": true, "__completeNoDesc": true, "": true}
 
 // Per-invocation output state. A hauntty process runs one command: Execute

@@ -6,7 +6,7 @@
   "complete": false,
   "read": 9,
   "unread": 4,
-  "facts": 122,
+  "facts": 140,
   "levels": [
     {
       "depth": 0,
@@ -399,6 +399,126 @@
           ]
         },
         {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc blind\u003e0",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc complete=yes",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc cred_bootstrap=on",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc join=mac",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc oem_unreadable\u003e0",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc redfish=1.11.0",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "bmc secure_boot=off",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw drive M.2#1 state=Enabled model=\"Example NVMe 1TB\" serial=SN-0002 fw=2.0.2",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw fan FAN1 state=Enabled units=RPM",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw fan FAN2 state=Absent",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw memory DIMM0 state=Enabled health=OK mfr=\"Example RAM\" serial=SN-0001 pn=EX-16G",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw memory DIMM1 state=Absent",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "hw system System state=Enabled health=OK blank=manufacturer,model,serial",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "fw BIOS version=2.04 source=system",
+          "on": [
+            "node03"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 2,
+          "fact": "fw BMC version=2.01.00 source=firmware_inventory updateable=yes",
+          "on": [
+            "node03"
+          ]
+        },
+        {
           "count": 2,
           "of": 2,
           "fact": "machine init=systemd"
@@ -597,6 +717,22 @@
           "fact": "vm cur_mib=4096",
           "on": [
             "node03/db01"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 8,
+          "fact": "vm guest_gpu_type=nvidia-558",
+          "on": [
+            "node02/qa-n02-001"
+          ]
+        },
+        {
+          "count": 1,
+          "of": 8,
+          "fact": "vm guest_has_gpu=yes",
+          "on": [
+            "node02/qa-n02-001"
           ]
         },
         {
@@ -965,6 +1101,14 @@
             "node02/rhel9",
             "node03/lab-dark",
             "node03/lab-old"
+          ]
+        },
+        {
+          "count": 7,
+          "of": 8,
+          "fact": "vm guest_has_gpu=no",
+          "except": [
+            "node02/qa-n02-001"
           ]
         },
         {

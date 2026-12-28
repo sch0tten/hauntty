@@ -91,12 +91,23 @@ func handlePushFile(sess *Session, req *protocol.Request) (*protocol.FileInfo, e
 		tmp.Close()
 		return nil, fmt.Errorf("write: %w", err)
 	}
-	if err := tmp.Chmod(mode); err != nil {
+	if req.Attrs != nil {
+		mode = os.FileMode(req.Attrs.Mode)
+		if err := giveAttrs(tmp, req.Attrs); err != nil {
+			tmp.Close()
+			return nil, fmt.Errorf("%s was not written: %w", path, err)
+		}
+	} else if err := tmp.Chmod(mode); err != nil {
 		tmp.Close()
 		return nil, fmt.Errorf("chmod: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		return nil, fmt.Errorf("close: %w", err)
+	}
+	if req.NoFollow {
+		if st, err := os.Lstat(path); err == nil && st.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("%s is a symlink: it is not replaced", path)
+		}
 	}
 	if err := osguard.Rename(tmpName, path); err != nil {
 		return nil, fmt.Errorf("rename into place: %w", err)
@@ -117,7 +128,17 @@ func handlePullFile(sess *Session, req *protocol.Request) (*protocol.FileInfo, [
 	}
 	// Only a regular file is read, and that is decided on the descriptor:
 	// see openRegular.
-	f, st, err := openRegular(path)
+	info := &protocol.FileInfo{Path: path}
+	var f *os.File
+	var st os.FileInfo
+	if req.NoFollow {
+		f, st, info.Link, info.Absent, err = openNoFollow(path)
+		if err == nil && f == nil {
+			return info, nil, nil
+		}
+	} else {
+		f, st, err = openRegular(path)
+	}
 	if err != nil {
 		if req.Sudo && os.IsPermission(err) {
 			return pullViaSudo(path)
@@ -141,12 +162,14 @@ func handlePullFile(sess *Session, req *protocol.Request) (*protocol.FileInfo, [
 		return nil, nil, fmt.Errorf("%s grew past the %d-byte transfer cap while reading", path, protocol.MaxTransferBytes)
 	}
 
-	return &protocol.FileInfo{
-		Path:   path,
-		Size:   int64(len(data)),
-		Mode:   uint32(st.Mode().Perm()),
-		SHA256: hashBytes(data),
-	}, data, nil
+	info.Size, info.Mode, info.SHA256 = int64(len(data)), uint32(st.Mode().Perm()), hashBytes(data)
+	if req.NoFollow {
+		if info.Attrs, err = attrsOf(st); err != nil {
+			return nil, nil, err
+		}
+		info.NoKeep = thisAccount().noKeep(info.Attrs)
+	}
+	return info, data, nil
 }
 
 // sudoRead is what `sudo -n` returned for one file: its bytes, or over when

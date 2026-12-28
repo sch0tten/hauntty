@@ -1,0 +1,16 @@
+hauntty change 1
+# Every syslog message of the fleet to the log server, over TCP, for good.
+name      syslog-remote
+intent    forward every syslog message to the log server 192.0.2.4 over TCP, and keep doing it after a reboot
+for       pkg rsyslog version=*
+file      /etc/rsyslog.d/90-hauntty-remote.conf mode=0644 owner=root:root <<END
+# written by hauntty ensure syslog-remote: every message to the log server
+*.* @@192.0.2.4:514
+END
+validate  rsyslogd -N1
+reload    systemctl restart rsyslog
+verify    systemctl is-active --quiet rsyslog && logger -t hauntty-ensure 'syslog-remote: verify'
+persist   file /etc/rsyslog.d/90-hauntty-remote.conf
+persist   unit rsyslog enabled
+not-shown that 192.0.2.4 receives the messages (read its log for the tag hauntty-ensure), and that a queue fills when the server is down
+timeout   1m

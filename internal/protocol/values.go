@@ -65,6 +65,20 @@ var CensusAreas = []string{"containers", "containers/os", "ports", "units", "vms
 // could not be read (a blind spot over these fields alone).
 const ContainerStateArea = "containers/state"
 
+// GuestGPUArea is the facet of the vms that says which domains a GPU is
+// given to (VMInfo.GuestHasGPU, GuestGPUType): read from each
+// domain's definition on the hypervisor, with the GPU census. Its source
+// carries age_s when a value came from the daemon's resident inventory, and
+// is a blind spot over these two fields alone where a definition could not
+// be read.
+const GuestGPUArea = "vms/gpu"
+
+// The values of VMInfo.GuestHasGPU. Empty is "not read", never GuestGPUNo.
+const (
+	GuestGPUYes = "yes"
+	GuestGPUNo  = "no"
+)
+
 // RestartPolicies are the restart policies a container can carry
 // (ContainerInfo.RestartPolicy), in the runtimes' own words; Kubernetes'
 // Always, OnFailure and Never read always, on-failure and no.

@@ -147,6 +147,7 @@ func TestDaemonAnnouncesItselfForTheBootstrap(t *testing.T) {
 // the socket nor its published name is left behind for a client to find.
 // While another session is alive it takes stop_daemon to do that.
 func TestKillingThePrimaryStopsTheDaemonCleanly(t *testing.T) {
+	t.Parallel()
 	p := routeStartExitDaemon(t)
 	c := p.dial(t)
 	sp := c.do(&protocol.Request{Op: protocol.OpSpawn, Name: "side"})
@@ -181,6 +182,7 @@ func TestKillingThePrimaryStopsTheDaemonCleanly(t *testing.T) {
 
 // SIGTERM is the same clean stop.
 func TestSIGTERMStopsTheDaemonCleanly(t *testing.T) {
+	t.Parallel()
 	p := routeStartExitDaemon(t)
 	list := p.dial(t).do(&protocol.Request{Op: protocol.OpList})
 	if len(list.Sessions) != 1 {

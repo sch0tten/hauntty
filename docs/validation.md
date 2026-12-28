@@ -28,8 +28,10 @@ figures (hauntty against plain SSH, with the same model) are in one place,
 | Host census, container state | three hosts, then two; containers in the 300 guests | [Host census](#host-census) |
 | Guest-agent transport | qemu-guest-agent 8.2.2 in Ubuntu 24.04 guests, through a daemon of a 0.11.4 build | [Guests](#guests) |
 | Staged runs, guest census, fan-out | two hypervisors, 250 guests, then 400 | [Guest census and staged runs](#guest-census-and-staged-runs) |
-| Health and GPUs | the hypervisor of the 300 guests, with three NVIDIA cards | [Health and GPUs](#health-and-gpus) |
+| Health and GPUs | the hypervisor of the 300 guests, with three NVIDIA cards; the guest GPU facts and the resident inventory on a second hypervisor | [Health and GPUs](#health-and-gpus) |
 | Census answers and changes (`ask`, `run`, `fill`, `changed`, `--ask`, `--on`) | 300 guests, read-only and with changes; 400 in the measured audits | [Census answers](#census-answers) |
+| Stated changes (`ensure`, `undo`, `guest-ssh-keys`) | 8 guests of one hypervisor (Ubuntu 24.04, qemu-guest-agent 8.2.2) and one host, with builds of this release's code before its tag | [Stated changes](#stated-changes-ensure-undo) |
+| BMC inventory over Redfish (`bmc`) | one server's BMC (AMI MegaRAC SP-X, Redfish 1.11.0), from the workstation and staged on a host; its report joined to the host in `ask`, by MAC | [BMC inventory](#bmc-inventory) |
 
 ## Fleet size
 
@@ -261,7 +263,7 @@ Not run: the `nvidia-smi` source (the census query, its fallback field
 list, `nvidia-smi -L` for MIG instances); vGPU (mediated devices, and SR-IOV
 virtual functions); a MIG instance given to a guest; a card read from
 inside the guest that holds it; a card of another vendor, or under
-nouveau; libvirt's domain XML over the read-only socket; the health values
+nouveau; the health values
 of guests against an independent reading, and steal in a guest under
 busybox ash. These are built against fixtures and a fake driver.
 
@@ -288,6 +290,34 @@ passthrough case above was not run again with 0.11.4.
 Not run on hardware in MIG mode: the text view of `health` with its MIG
 lines, which needs a daemon of this build; the `nvidia-smi` source; a
 process list refused for lack of permission.
+
+The guest GPU facts (`guest_has_gpu`, `guest_gpu_type`) and the resident
+inventory ([security model](security-model.md#the-resident-inventory)) were
+run with a build of this version on one hypervisor (libvirt 12.0.0, QEMU
+10.2.1) with nine domains, four running and five shut off. One shut-off
+domain's definition passes a card through whole (`managed='no'`, vfio);
+the other eight define no host device. The facts matched `virsh dumpxml`
+for all nine: `yes` for that domain, with the card's `<vendor>:<device>` as
+its type because the host's driver does not name the card, `no` for the
+rest, `state=` saying which run. They were read twice: by a staged binary
+beside an older daemon, and by a daemon started with
+`--resident-inventory`, whose census served all nine definitions from
+memory and said so (`age_s` on the `vms/gpu` source). The poller held one
+connection, on libvirt's read-only socket, which gave the definition of
+every domain, the shut-off ones included: on this libvirt it never needs
+the read-write socket. A pass read the nine definitions in under a second.
+Over twenty minutes of passes libvirtd logged nothing of its own and its
+CPU time did not change beyond what a window without the poller showed.
+`list -v` showed the flag on the daemon's line, and an `upgrade` to a newer
+build without the flag restarted the daemon with it (`flags_carried` in
+the result; the new daemon's first pass read all nine definitions).
+
+These are built against fixtures only: a mediated device or a MIG instance
+given to a guest, which have not been available on hardware; a running
+domain that holds a card; a libvirtd that stops answering a call. A guest
+agent's own log does not show the poller's absence: at its default
+verbosity the agent logs no calls at all, so it was silent with or without
+the poller.
 
 ## Census answers
 
@@ -367,3 +397,189 @@ by the end-to-end suite on its generated hosts:
   `wait --until` with `--on`;
 - busybox's `ss`, an iproute2 that lacks `-H` or prints `-e` differently,
   and a guest without `ss`.
+
+## BMC inventory
+
+Run against one server's BMC: an ASPEED AST2600 with AMI MegaRAC SP-X,
+Redfish 1.11.0, a self-signed certificate, the server powered on. Read with
+an administrator's account, from the workstation and through a staged run
+in a session on the server itself (node03), whose daemon was older than the
+client:
+
+- the refusal of the unpinned certificate, its fingerprint compared with one
+  read independently (`openssl s_client`), then the pinned read;
+- the whole tree, with and without `--all`; `-o` in both formats;
+- the report compared with the host's own view: the system UUID with
+  `product_uuid` (the same, in another case), the BIOS version, every DIMM's
+  slot, part and serial number and the empty slots (`dmidecode`), both NVMe
+  drives' model, serial and firmware (`/sys/class/nvme`), the GPUs and NICs
+  by vendor and device id and bus (`lspci`). Every comparable value agreed;
+- the BMC's audit log read before and after: the reads added no entry;
+- after the staged run, the session's records on the host searched for the
+  password (passed as that search's own unrecorded stdin): not found.
+
+What the BMC did not report and the host did: the board's identity (its
+FRU was never written; served as spaces and reported `blank`), the CPU
+microcode, any GPU or NIC firmware. Two vendor resources answered 403 to the
+administrator (written at each boot by the BIOS through its own
+host-interface account) and are reported as blind spots with a warning;
+they do not make the read incomplete.
+
+Not run: any other BMC vendor (OpenBMC, iDRAC, iLO, XClarity), a BMC with
+Basic authentication off, a server powered off, a certificate that chains
+to a real CA (`verified`), several BMCs in one call, a BMC with more than
+one system or chassis.
+
+### BMC facts in `ask`
+
+Run with a build after 0.11.5, not released, against the same server
+(node03) and its BMC (192.0.2.16), from the workstation:
+
+- `hauntty bmc 192.0.2.16 --stdin-file - --pin sha256:<hex> -o F` read the
+  BMC whole: 252 parts, 9 firmware rows, 464 resources, complete, exit 0,
+  and the report saved to the store;
+- then one `hauntty ask node03 'bmc' 'fw by version' 'hw memory state=Absent'
+  'hw by health' 'hw fan reading='`. The host's daemon was older than the
+  client, so the census was a staged run of the client's collectors (no
+  daemon restart). The report was joined by MAC (`join=mac`: the SMBIOS UUID
+  is readable by root only there). The
+  two empty DIMM slots and the 13 empty fan headers were answered by name;
+  `bmc` said `cred_bootstrap=off`, `secure_boot=off` and a clock skew of
+  -13 s;
+- a second host (node02) with no saved report was `unread (bmc)` on every
+  answer, "not checked", never "none";
+- a follow-up `ask` answered from the saved census (`source=saved`).
+
+One fault was found and fixed before it shipped: an empty fan header
+carried `units=RPM` with no reading.
+
+Not run: the join by SMBIOS UUID on a real host (tests only), a BMC that
+two hosts share, a host with more than one BMC.
+
+## Stated changes (`ensure`, `undo`)
+
+Experimental: held by tests, and run on one site's lab machines, as listed
+here. Other systems may behave differently.
+
+### Run on real machines
+
+Run in four passes while this release was prepared, against 8 guests of
+one hypervisor (Ubuntu 24.04, qemu-guest-agent 8.2.2, libvirt and KVM;
+reached through the agent, as root) and one host (Pop!_OS 24.04, an
+unprivileged account, files of that account only). Client and daemons were
+the same build, except in the first pass, where the daemon was 0.11.5.
+The last two passes ran the code of this release and repeated every case
+that had failed. Each result was read back with a separate read-only
+command. 52 cases:
+
+- **The recipes.** `sysctl`, with and without `--persist`: plan, rehearsal,
+  roll-out in waves to 7 and 8 guests, undo. `sched=none --persist` on
+  virtio disks: the udev rule written, the scheduler set, both still so
+  after one guest was rebooted, both taken back. `unit fstrim.timer
+  disabled` on real systemd. `line` on a host and in guests. `ssh-key` in
+  its shell form: a key file with no final newline came back byte for byte,
+  and for a user with no `~/.ssh` the directory and the file were created
+  with the user's ownership and removed by the undo. `ssh-key` through the
+  agent's own calls: rehearsed, rolled out and undone, the key file's
+  content back to its digest (its mode stays 0600, as the proof says).
+- **A spec written by hand.** The agent guide's remote-syslog example
+  against rsyslog 8.2312: the file written with its owner, `rsyslogd -N1`,
+  the restart, verify and persist, on 4 guests in waves, then undone. A
+  file that fails `rsyslogd -N1`: the change stopped at validate, the file
+  was removed, and rsyslog was not restarted.
+- **Files.** Owner, group and mode kept on the host and in guests, a
+  setgid file in a guest included. `cannot apply`, with nothing written, for
+  a symlink (the target named), for a setgid file on the host, and for
+  root's file read by the unprivileged account. An undo refused, and the
+  file left alone, after its bytes, its mode or its owner were changed by
+  hand; the same undo completed once the edit was reverted.
+- **A captured state** of 3 bytes with no final newline came back as the
+  same 3 bytes.
+- **Deadlines.** A guest apply that outlived its deadline: the machine
+  `unknown`, no undo started under it, no further wave; the command landed
+  45 s later, and a later undo took back all three machines touched. A
+  host apply past its deadline: stopped, undone, no process left.
+- **A client killed with SIGKILL in the middle of a wave**, three times.
+  `undo`, from the record alone, named the machines in progress when the
+  client died and took the change back on every machine touched; the
+  machines of later waves had not been touched. With this release's code
+  it also said that an edit made since could not be detected on the
+  machines in progress, and a further undo found them as they were and did
+  nothing.
+- **A machine undone, then changed again.** On one of those machines the
+  value was then set by hand, as a command that lands late would set it.
+  `undo` reported that the machine differs from what was found and touched
+  nothing; `undo --again` took it back.
+- **A guest that was rebooting during an undo** was reported unread and
+  kept; a second undo finished it, and a third said nothing was left.
+- **A guest whose agent refuses guest-exec**: `cannot apply` for a file
+  change and for `sysctl`; `ssh-key` through the agent's calls rehearsed,
+  rolled out and undone there.
+- **Refusals before anything connects**: a roll-out with no rehearsal, a
+  target typed by hand for a rehearsal, a spec with an apply and nothing to
+  judge its undo by, a deadline under one second.
+
+Four defects were found by these runs and fixed before the release, each
+with a test: an undo reported a machine as found after a captured file had
+gained a final newline; an undo restarted a service that the change had not
+reloaded; a guest whose agent refuses guest-exec was reported unread, where
+`cannot apply` and the agent's ssh calls were documented (the tests'
+stand-in had counted such a guest as read); and a spec with an apply and
+nothing to judge its undo by was accepted and failed only in its rehearsal.
+
+Not run: a canary that fails under `--max-fail`; a `verify` that is a
+census query, in a roll-out; a client killed during a wave's census; an
+edit of the captured state made during a wave's census; a host step whose
+shell died under it; a
+daemon older than the client with this release's client; RPM-family
+guests; a second hypervisor or site; a roll-out to more than 8 machines; a
+macOS host.
+
+### What the tests hold
+
+- **The flow and the recovery**, on the front door's scripted fleet with a
+  stand-in for each machine (`cli/ensure_fake_test.go`). The stand-in keeps
+  the limits of the real thing: a step's output is bounded as the real one
+  is, a guest's command that passes its deadline goes on and lands later, a
+  write replaces the file at the path, and an undo command does only what
+  its text does. On it run the plan, every refusal, the rehearsal, waves and
+  canaries, the proof, the undo, a client that dies at each step that
+  touches a machine or in the census after a wave, and a signal. So do a
+  step that gives no exit code, a check that could not be run, an undo that
+  has nothing to compare with, and a second undo of a machine on which a
+  late command landed after the first.
+- **A captured state**, byte for byte: with, without and with only a final
+  newline, and empty, on a host and in a guest of the stand-ins, and with the
+  capture's command line run by a real `sh`.
+- **Files**, on the same stand-ins, which model owners, groups, modes and
+  symlinks: a write and its undo keep owner, group and mode; a host's file
+  the account could not keep, a symlink (dangling too), and a path the
+  daemon did not look at are `cannot`, with nothing written; an owner or
+  mode changed since stops the undo. The daemon's half runs on real files of
+  the test's account, and through the stand-in agent, whose guest runs the
+  daemon's scripts in a real `sh`. An owner a spec names is given with the
+  write, and one that cannot be given is `cannot`. A change of a file in a
+  guest that disables guest-exec is refused, and a key reaches such a guest
+  through the agent's own calls; the stand-in's census of that guest has what
+  the agent reports of it and nothing more.
+- **A property**: over 400 generated changes, with a failure, a late command
+  or an undo that restores nothing put in at random, a rehearsal leaves its
+  machine as it was (bytes, owners and modes) or says that it did not, or
+  that nothing shows it, and a machine reported undone still is once every
+  command sent to it has ended.
+- **The recipes' shell**, run by `/bin/sh`, and by `dash` where the machine
+  has it, against a directory that stands for the machine, with stand-ins
+  for `systemctl`, `sysctl`, `getent`, `id` and `chown`. No recipe has met a
+  real systemd, a real `/sys/block` or a real `/proc/sys` there.
+- **The agent's ssh-key calls**, against the stand-in agent, whose three
+  calls, errors included, were written from QEMU's source. No test runs
+  against a real qemu-guest-agent.
+- **One end-to-end flow on container hosts**
+  (`ensure/plan-rehearse-rollout-undo`, [e2e/README.md](../e2e/README.md)):
+  plan, refusal before a rehearsal, rehearsal, roll-out, report and undo
+  over real SSH, each checked on the nodes outside hauntty. It has no guest,
+  no systemd unit and no failure put in.
+
+What no test shows: a file given to another account by root (the tests' own
+account owns the files it writes); a reboot after `--persist`; a roll-out larger than the
+scripted fleet.

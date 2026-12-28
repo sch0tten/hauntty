@@ -55,6 +55,21 @@ type Daemon struct {
 	// shortens it before Start.
 	reaperTick time.Duration
 
+	// ResidentInventory starts the resident inventory with the daemon
+	// (off unless asked: `hauntty daemon --resident-inventory`): on
+	// a host with a libvirt socket, one goroutine that reads each domain's
+	// host devices from libvirt every ResidentInterval, with no request in
+	// flight, and never calls a guest agent. It ends with the daemon and is
+	// not client activity: the reaper's clock does not see it.
+	ResidentInventory bool
+	// ResidentInterval is the time between two passes (0 = DefaultResidentInterval).
+	ResidentInterval time.Duration
+	// resident is the running resident inventory; nil when it was not asked
+	// for or this host has no libvirt socket. residentDial, when a test sets
+	// it, stands in for the poller's libvirt connection.
+	resident     *residentInventory
+	residentDial residentDialer
+
 	// exitFn is how the daemon ends itself: on a signal, when its primary
 	// session is killed, and when the reaper has ended its last session. It
 	// is Shutdown, which makes Start return; the process ends when Start's
@@ -130,12 +145,18 @@ func (d *Daemon) Start() error {
 		return err
 	}
 	log.Printf("session ID: %s", sess.SID)
+	// The grace is the time a client has to arrive, so it runs from the
+	// moment one can. Started any earlier it would also count the start of
+	// the primary's shell, which takes seconds on a loaded host, and a short
+	// --orphan-grace could be over before the socket existed.
+	d.leasesInit(time.Now())
 	if d.OrphanGrace > 0 {
 		log.Printf("orphan grace: %s (sessions are reaped and the daemon exits after that long with no client lease and no activity)", d.OrphanGrace)
 		go d.reaperLoop()
 	} else {
 		log.Printf("orphan grace disabled: sessions persist until killed")
 	}
+	d.startResidentInventory()
 	// The three lines a client reads over ssh to learn what it started.
 	fmt.Printf("HAUNTTY_SID=%s\n", sess.SID)
 	fmt.Printf("HAUNTTY_NAME=%s\n", sess.Name)
@@ -167,6 +188,24 @@ func (d *Daemon) Start() error {
 		}
 		go d.handleConn(conn)
 	}
+}
+
+// startResidentInventory starts the resident inventory when the daemon was
+// asked for one and this host has a libvirt socket. It is the
+// daemon's and ends in Shutdown. Nothing it does is client activity: it
+// takes no lease and never touches the reaper's clock, so a daemon nobody
+// holds still exits after the orphan grace, and its memory goes with it.
+func (d *Daemon) startResidentInventory() {
+	if !d.ResidentInventory {
+		return
+	}
+	if d.residentDial == nil && !libvirtSocketPresent() {
+		log.Printf("resident inventory: asked for, and this host has no libvirt socket: not started")
+		return
+	}
+	d.resident = newResidentInventory(d.ResidentInterval, d.residentDial)
+	log.Printf("resident inventory: started, one pass every %s (reads each domain's host devices from libvirt with no request in flight; never a guest agent)", d.resident.interval)
+	d.resident.start()
 }
 
 // listen binds the daemon's socket in the primary session's directory,
@@ -448,6 +487,9 @@ func (d *Daemon) handleList(enc *protocol.Encoder) {
 		MachineID:     cachedMachineID(),
 		Leases:        held,
 		OrphanGraceS:  int(d.OrphanGrace / time.Second),
+		// What the daemon was started with, so a restart can start the
+		// next one the same way; fixed after Start, read without a lock.
+		ResidentInventory: d.ResidentInventory,
 	}
 	if !idleSince.IsZero() {
 		resp.OrphanedSince = idleSince.UTC().Format(time.RFC3339)
@@ -554,6 +596,7 @@ func (d *Daemon) endSessionByRef(ref string, stopDaemon bool) (sid string, err e
 func (d *Daemon) Shutdown() {
 	d.shutdownOnce.Do(func() {
 		d.closing.Store(true)
+		d.resident.close()
 		d.controller.Shutdown()
 		if d.primarySID != "" {
 			osguard.Remove(protocol.SocketPath(d.primarySID))

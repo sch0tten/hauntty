@@ -417,6 +417,17 @@ func agentWriteFile(l agentCaller, dom libvirt.Domain, path string, data []byte)
 	return nil
 }
 
+// agentOpenError is the agent's refusal to open path for reading, with the
+// error_code of its errno when it is one a client acts on.
+func agentOpenError(path string, err error) error {
+	code := protocol.AgentOpenErrno(path, err.Error())
+	err = fmt.Errorf("open %s in guest: %w", path, err)
+	if code == "" {
+		return err
+	}
+	return guestError{code, err}
+}
+
 // agentReadFile reads a file out of the guest, refusing past max rather than
 // holding a file of any size in the daemon's memory. The reply is written
 // inside the guest, so the loop ends on what arrived and not on what the
@@ -427,7 +438,7 @@ func agentReadFile(l agentCaller, dom libvirt.Domain, path string, max int64) ([
 		"execute": "guest-file-open", "arguments": map[string]any{"path": path, "mode": "r"},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("open %s in guest: %w", path, err)
+		return nil, agentOpenError(path, err)
 	}
 	var opened struct {
 		Return int `json:"return"`

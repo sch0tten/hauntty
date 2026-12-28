@@ -724,10 +724,14 @@ func TestCollectForReadsThroughTheContainers(t *testing.T) {
 		"port tcp/* by owner":   "containers,ports,vms",
 		"unit state=failed":     "units,vms",
 		"vm state!=running":     "vms",
+		"fw BIOS version<2.05":  "vms", // a BMC question: the machine's identity, read by every census
 	} {
 		if got := strings.Join(collectFor([]*census.AskQuery{mustAsk(t, raw)}, true), ","); got != want {
 			t.Errorf("collectFor(%q) = %q, want %q", raw, got, want)
 		}
+	}
+	if got := strings.Join(collectFor([]*census.AskQuery{mustAsk(t, "hw memory state=Absent")}, false), ","); got != "vms" {
+		t.Errorf("a BMC question with no guests collects %q, want the smallest part, not every part", got)
 	}
 	narrowed := census.FacetsOfReach("nest+agent+pkg=openssl+collect=vms")
 	if err := census.AskFacetError(mustAsk(t, "pkg openssl version<3"), narrowed, false); err == nil {

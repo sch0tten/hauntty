@@ -25,7 +25,9 @@ import (
 //     a `cat` in the wrong place — must not turn the one channel that keeps a
 //     secret out of the transcript into the way it gets in;
 //   - credential-shaped text (opt-in, --redact): URL userinfo, password=/token=
-//     style parameters and --api-key style flags.
+//     style parameters and --api-key style flags, credential headers
+//     (Authorization, X-Api-Key), and private keys in PEM armour, from a
+//     BEGIN … PRIVATE KEY marker to its END marker.
 //
 // A command run with either mask does not echo its output into the PTY (the
 // wrapper's "quiet" mode), because the PTY buffer is written before the
@@ -44,6 +46,9 @@ import (
 //     the cut. A match longer than that (a value of more than 128 KiB) can
 //     be cut and then is not masked. The stdin payload is matched wherever
 //     it occurs, across lines too.
+//   - A key block with no END marker is masked to the end of the output, and
+//     a bare key with no armour — a hex string, an unarmoured base64 blob —
+//     is not recognised: nothing marks where it begins and ends.
 
 const redactedMark = "[REDACTED]"
 
@@ -59,6 +64,12 @@ var credentialPatterns = []struct {
 	{regexp.MustCompile(`(?i)("(?:password|passwd|token|access_token|api[_-]?key|secret|client_secret)"\s*:\s*")[^"]*"`), "${1}" + redactedMark + `"`},
 	// --api-key VALUE / --password=VALUE on a command line (ps, /proc/<pid>/cmdline).
 	{regexp.MustCompile(`(?i)(--(?:api-key|apikey|password|passwd|token|secret)(?:=|\s+))[^\s"']+`), "${1}" + redactedMark},
+	// Authorization: Bearer VALUE / Proxy-Authorization: Basic VALUE, as curl -v, a proxy log, a `curl -H`
+	// command line or a JSON dump of headers prints it. The scheme word is kept when it is one of the three
+	// common ones; otherwise the whole value goes. The value ends at a quote or at the end of the line.
+	{regexp.MustCompile(`(?i)\b((?:proxy-)?authorization["']?\s*[:=]\s*["']?(?:(?:bearer|basic|token)\s+)?)[^"'\r\n]+`), "${1}" + redactedMark},
+	// X-Api-Key: VALUE and the other headers whose whole value is a credential.
+	{regexp.MustCompile(`(?i)\b((?:x-api-key|x-auth-token|x-amz-security-token|private-token)["']?\s*[:=]\s*["']?)[^"'\s,;]+`), "${1}" + redactedMark},
 }
 
 // minSecretLen is the shortest part of a stdin payload that is masked on its
@@ -76,13 +87,17 @@ const minWholeSecretLen = 4
 // stdinSecrets derives the strings to mask from a stdin payload: the whole
 // payload (trimmed of surrounding whitespace and quotes) when it is at least
 // minWholeSecretLen long, and each line and the value side of KEY=VALUE and KEY: VALUE
-// lines when they are at least minSecretLen long. Longest first, so a line
-// is masked before a value inside it would leave fragments.
+// lines when they are at least minSecretLen long, except a line that is a
+// private-key marker. Longest first, so a line is masked before a value
+// inside it would leave fragments.
 func stdinSecrets(payload []byte) []string {
 	seen := map[string]bool{}
 	clean := func(s string) string { return strings.Trim(strings.TrimSpace(s), `"'`) }
 	add := func(s string) {
-		if s = clean(s); len(s) >= minSecretLen {
+		// A key marker is not a secret, and masking it would hide where a
+		// key begins: when the payload is a key and the command prints
+		// another one, that key's markers must still be there to be seen.
+		if s = clean(s); len(s) >= minSecretLen && !isKeyMarker(s) {
 			seen[s] = true
 		}
 	}
@@ -106,11 +121,43 @@ func stdinSecrets(payload []byte) []string {
 	return out
 }
 
-// redactBytes applies the masks to one block of output and reports how many
-// occurrences it replaced. The stdin-derived secrets are replaced wherever
-// they occur in the block; the credential patterns are applied line by line.
+// The markers of a private key in PEM armour: RSA, EC, DSA, OPENSSH,
+// ENCRYPTED, PKCS#8 (no label) and the PGP "PRIVATE KEY BLOCK". The label is
+// bounded so that a marker is at most 59 bytes: the masker's lookahead must
+// hold one whole.
+var (
+	pemBegin = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]{0,24}PRIVATE KEY[A-Z ]{0,8}-----`)
+	pemEnd   = regexp.MustCompile(`-----END [A-Z0-9 ]{0,24}PRIVATE KEY[A-Z ]{0,8}-----`)
+)
+
+// isKeyMarker reports whether s is a private-key marker and nothing else.
+func isKeyMarker(s string) bool {
+	for _, re := range []*regexp.Regexp{pemBegin, pemEnd} {
+		if loc := re.FindStringIndex(s); loc != nil && loc[0] == 0 && loc[1] == len(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// redactBytes applies the masks to one whole buffer and reports how many
+// occurrences it replaced; the buffer begins outside a private-key block.
 func redactBytes(data []byte, secrets []string, credentials bool) ([]byte, int) {
-	n := 0
+	out, n, _ := redactBlock(data, secrets, credentials, false)
+	return out, n
+}
+
+// redactBlock masks one block of a stream. inKey says the block begins inside
+// a private-key block; the third result says whether it ends inside one. n
+// counts stdin-secret occurrences, credential-pattern matches and key blocks
+// BEGUN in this block.
+//
+// The stdin-derived secrets are replaced wherever they occur; with credentials
+// the block is then walked left to right: the text outside a key gets the
+// per-line credential patterns, a key block collapses to its BEGIN marker,
+// [REDACTED] and its END marker. A key with no END marker masks the rest of
+// the block and leaves the state set, so the next block knows to keep dropping.
+func redactBlock(data []byte, secrets []string, credentials, inKey bool) (out []byte, n int, stillInKey bool) {
 	for _, s := range secrets {
 		if c := bytes.Count(data, []byte(s)); c > 0 {
 			n += c
@@ -118,8 +165,36 @@ func redactBytes(data []byte, secrets []string, credentials bool) ([]byte, int) 
 		}
 	}
 	if !credentials {
-		return data, n
+		return data, n, false
 	}
+	out = make([]byte, 0, len(data))
+	rest := data
+	for {
+		if inKey {
+			loc := pemEnd.FindIndex(rest)
+			if loc == nil {
+				return out, n, true // the body is dropped, the next block too
+			}
+			out = append(out, rest[loc[0]:loc[1]]...)
+			rest, inKey = rest[loc[1]:], false
+			continue
+		}
+		loc := pemBegin.FindIndex(rest)
+		if loc == nil {
+			return append(out, maskLines(rest, &n)...), n, false
+		}
+		out = append(out, maskLines(rest[:loc[0]], &n)...)
+		out = append(out, rest[loc[0]:loc[1]]...)
+		out = append(out, redactedMark...)
+		n++
+		rest, inKey = rest[loc[1]:], true
+	}
+}
+
+// maskLines applies the credential patterns line by line and adds the number
+// of replacements to *n. The last line, which may hold no newline, is where a
+// key marker or the end of the block cuts a line short.
+func maskLines(data []byte, n *int) []byte {
 	out := make([]byte, 0, len(data))
 	for rest := data; len(rest) > 0; {
 		line, nl := rest, 0
@@ -127,12 +202,12 @@ func redactBytes(data []byte, secrets []string, credentials bool) ([]byte, int) 
 			line, nl = rest[:i], 1
 		}
 		rest = rest[len(line)+nl:]
-		out = append(out, maskCredentials(line, &n)...)
+		out = append(out, maskCredentials(line, n)...)
 		if nl == 1 {
 			out = append(out, '\n')
 		}
 	}
-	return out, n
+	return out
 }
 
 // maskCredentials applies the credential patterns to one line and adds the
@@ -164,14 +239,17 @@ const maskWindow = 256 << 10
 // secret spans (the whole payload is one of those secrets and can have many
 // lines). A line longer than the window is cut at a blank, or failing that
 // anywhere, and then moved out of any secret and any credential match that
-// spans it: a pattern can hold a blank ("password": "…", --password VALUE).
+// spans it: a pattern can hold a blank ("password": "…", --password VALUE),
+// and a key marker holds no newline. A key block that runs past a block is
+// carried in inKey: what follows is dropped until the END marker is read.
 type masker struct {
 	secrets     []string
 	credentials bool
-	window      int // at least twice the longest secret
-	longest     int // length of the longest secret
-	n           int // occurrences masked so far
-	peak        int // the most bytes held at once
+	window      int  // at least twice the longest secret
+	longest     int  // length of the longest secret
+	inKey       bool // the next block begins inside a private-key block
+	n           int  // occurrences masked so far
+	peak        int  // the most bytes held at once
 }
 
 func newMasker(secrets []string, credentials bool) *masker {
@@ -218,10 +296,12 @@ func (m *masker) run(r io.Reader, emit func(orig, masked []byte, changed bool) e
 			cut = m.cut(buf)
 		}
 		if cut > 0 {
-			before := m.n
-			masked, c := redactBytes(buf[:cut], m.secrets, m.credentials)
+			masked, c, inKey := redactBlock(buf[:cut], m.secrets, m.credentials, m.inKey)
 			m.n += c
-			if err := emit(buf[:cut], masked, m.n != before); err != nil {
+			m.inKey = inKey
+			// A block inside a key is dropped without a count, so only the
+			// bytes themselves say whether anything changed.
+			if err := emit(buf[:cut], masked, !bytes.Equal(buf[:cut], masked)); err != nil {
 				return err
 			}
 		}
@@ -266,10 +346,11 @@ func (m *masker) cut(buf []byte) int {
 	}
 }
 
-// credentialSpanning finds a match of a credential pattern that begins
-// before cut and ends after it. Patterns are matched within a line, so a
-// cut just after a newline is never inside one; otherwise the line around
-// the cut is searched, as far as the buffer holds it.
+// credentialSpanning finds a match of a credential pattern, or of a key
+// marker, that begins before cut and ends after it. Patterns are matched
+// within a line, and a marker holds no newline, so a cut just after a newline
+// is never inside one; otherwise the line around the cut is searched, as far
+// as the buffer holds it.
 func (m *masker) credentialSpanning(buf []byte, cut int) (start, end int, found bool) {
 	if !m.credentials || cut <= 0 || cut >= len(buf) || buf[cut-1] == '\n' {
 		return 0, 0, false
@@ -282,6 +363,15 @@ func (m *masker) credentialSpanning(buf []byte, cut int) (start, end int, found 
 	line := buf[lo:hi]
 	for _, p := range credentialPatterns {
 		for _, loc := range p.re.FindAllIndex(line, -1) {
+			if s, e := lo+loc[0], lo+loc[1]; s < cut && e > cut {
+				return s, e, true
+			}
+		}
+	}
+	// Splitting a marker would lose the key it opens or closes: a piece of
+	// one is no marker, so the key would read as ordinary text.
+	for _, re := range []*regexp.Regexp{pemBegin, pemEnd} {
+		for _, loc := range re.FindAllIndex(line, -1) {
 			if s, e := lo+loc[0], lo+loc[1]; s < cut && e > cut {
 				return s, e, true
 			}

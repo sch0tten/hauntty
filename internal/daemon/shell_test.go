@@ -36,6 +36,7 @@ func TestShellRunningTracksTheProcessNotProc(t *testing.T) {
 // session, which is how a test binary's guard knows it as the run's: no
 // refusal is recorded on the way, and nothing is left running.
 func TestDeadlineEndsAnOrphanThatIgnoredSIGTERM(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	sess.killGrace = 300 * time.Millisecond
 	before := len(osguard.Violations())

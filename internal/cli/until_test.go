@@ -10,6 +10,7 @@ import (
 )
 
 func TestUntilScriptLoopsUntilMet(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	counter := filepath.Join(dir, "n")
 	// Fails twice, then succeeds: the loop must stop at attempt 3.

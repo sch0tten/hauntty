@@ -65,6 +65,12 @@ type CensusOpts struct {
 	// the staged run of a question that names its kinds); a daemon's
 	// inventory op never sets it — there is no request field for it.
 	Areas []string
+
+	// resident is the daemon's resident inventory, nil where
+	// there is none: a daemon started without it, a staged run, a guest.
+	// Set only by the daemon's inventory op. A census takes from it the
+	// domain definitions it holds and reads the rest itself.
+	resident *residentInventory
 }
 
 // The collectors of the parts Areas can name: variables so that a test can
@@ -235,6 +241,7 @@ func (r *censusRun) host() *protocol.InventoryInfo {
 	}
 	inv.Hostname, _ = os.Hostname()
 	inv.MachineID = machineID()
+	inv.NICMACs, inv.HWUUID = hardwareIdentity("/sys")
 	inv.Access = probeAccess(r.o.NoSudo)
 	inv.OS = machineFacts()
 	var health *healthSampler
@@ -270,7 +277,7 @@ func (r *censusRun) host() *protocol.InventoryInfo {
 	}
 	if r.o.Health {
 		if !r.o.NoGPUs {
-			censusGPUs(inv, sysRootDefault, hostDomainDevices())
+			censusGPUs(inv, sysRootDefault, hostDomainDevicesVia(r.o.resident))
 		}
 		recordHealth(inv, health.finish(), "procfs")
 	}
@@ -285,7 +292,7 @@ func (r *censusRun) host() *protocol.InventoryInfo {
 func (r *censusRun) hostDomains(inv *protocol.InventoryInfo, sudoOK bool, health *healthSampler) *protocol.InventoryInfo {
 	collectVMs(r, inv, sudoOK)
 	if r.o.Health && !r.o.NoGPUs {
-		censusGPUs(inv, sysRootDefault, hostDomainDevices())
+		censusGPUs(inv, sysRootDefault, hostDomainDevicesVia(r.o.resident))
 	}
 	if health != nil {
 		health.finish()

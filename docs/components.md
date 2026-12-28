@@ -34,6 +34,7 @@ Contents:
 [Guest scope and fan-out](#guest-scope-and-fan-out) ·
 [Staged binaries](#staged-binaries) ·
 [Kernel query](#kernel-query) ·
+[BMC inventory](#bmc-inventory) ·
 [`wait --until`](#wait---until) ·
 [Client-side shaping and views](#client-side-shaping-and-views) ·
 [Transport retry](#transport-retry) ·
@@ -77,6 +78,7 @@ command that ran.
 | `push`, `pull` | `cli/transfer.go` | `push`, `pull` |
 | `inventory` | `cli/inventory.go` and the `cli/inv*.go` files; the views in `census/` | `inventory`, or a staged `exec` |
 | `kernel` | `cli/kernel.go` | a staged `exec` per host, `guest-exec` per guest |
+| `bmc` | `cli/bmc.go`; the reading in `redfish/` | nothing, or with `-s` a staged `exec` carrying the BMC account as its stdin |
 | `guest ls`, `exec`, `deploy`, `push`, `pull` | `cli/guest.go` | `guest-list`, `guest-exec`, `guest-deploy`, `guest-push`, `guest-pull` |
 | `logs` | `cli/logs.go` | a census, then `exec` or `guest-exec` |
 | `upgrade` | `cli/upgrade.go`, `cli/upgrade_sessions.go` | `list`, `kill`, then a bootstrap and `spawn` |
@@ -220,8 +222,10 @@ The wire types are in one file per subject: `protocol/messages.go` (the
 request, the response, the ops and the size limits), `census.go`,
 `guest.go`, `health.go`, `kernel.go`. Beside them `protocol/codec.go`
 (framing), `protocol/readcap.go`, `protocol/dial.go` with
-`dial_peer_linux.go`, `dial_peer_darwin.go` and `dial_peer_other.go`, and
-`protocol/socket.go`. The operations, fields and compatibility rules are
+`dial_peer_linux.go`, `dial_peer_darwin.go` and `dial_peer_other.go`,
+`protocol/socket.go`, and `protocol/fileerr.go` (which errno a failed pull
+met: `ErrFileAbsent`, `ErrFileDenied`, and the fixed messages they are read
+from, `AgentOpenErrno` and `HostPullErrno`). The operations, fields and compatibility rules are
 documented in [protocol.md](protocol.md); keep that file in step with the
 type files.
 
@@ -450,10 +454,16 @@ background job appends to a rewritten record).
   disables reaping). `reaperLoop` calls `reapTick(now)` every `Daemon.reaperTick`
   (5 s; a test shortens it before `Start`); `reapTick` is the unit tests
   drive with a clock.
+- The orphan clock starts in `Start`, when the socket is published
+  (`leasesInit`), not when the process does
+  (`TestTheGraceStartsWhenTheDaemonCanBeReached`).
 - A session with a foreground command still monitored
   (`Controller.HasRunning`) is deferred to a later tick.
 - When the last session is gone the reaper calls `exitFn`, which tests
   replace.
+- A pass of the resident inventory (`resident.go`) is not client activity:
+  it touches neither the leases nor the reaper's clock
+  (`TestUnleasedDaemonWithAResidentInventoryStillReapsItself`).
 - `list` carries `leases`, `orphaned_since`, `orphan_grace_s` and, per
   session, `last_active`.
 - A daemon too old to know the `lease` op makes the holder degrade to a
@@ -483,11 +493,21 @@ ends and before `done` is sent.
 
 ## File transfer
 
-`daemon/transfer.go`, `cli/transfer.go`.
+`daemon/transfer.go`, `daemon/fileattrs.go`, `cli/transfer.go`.
 
 - `push` writes a temporary file in the destination directory and renames
   it. With `preserve_mode` an existing regular destination keeps its mode;
   `--mode` overrides.
+- `daemon/fileattrs.go` is what a file is besides its bytes, for a caller
+  that rewrites it and may have to put it back (`ensure`, `undo`; the
+  request fields `no_follow` and `attrs`). `openNoFollow` says what is at the
+  path itself; `noKeep` says why the account could not make a file with
+  these attributes; `giveAttrs` sets owner, group and mode on the temporary
+  file and reads them back before the rename; `guestLook` asks a guest, and
+  its answer is parsed whole or refused (`parseGuestLook`). Pinned by
+  `TestPullNoFollowSaysWhatIsAtThePath`,
+  `TestPushWithAttrsKeepsThemOrWritesNothing` and
+  `TestAGuestFileKeepsItsAttributes`.
 - `pull` opens only a regular file (`openRegular`, `daemon/regular.go`);
   a FIFO, a device or a socket is refused before anything blocks on it.
 - `pull --sudo` falls back to `sudo -n test -f` and `sudo -n cat` when the
@@ -495,6 +515,9 @@ ends and before `done` is sent.
   minutes) and by the transfer cap on the bytes read. The request is
   answered after `sudoPullGrace` more even if `sudo`, which runs as root,
   cannot be stopped.
+- A failed `pull` or `guest-pull` carries `file_absent` or `file_denied` for
+  those two errnos and no other (`TestAPullSaysWhichErrnoItMet`,
+  `TestAGuestPullSaysWhichErrnoItMet`).
 - A relative remote path resolves against the session's working directory.
 - The result carries path, size, mode and sha256; the client verifies the
   digest before it reports success.
@@ -534,6 +557,8 @@ Each probe records a source (`api`, `cli`, `sudo-cli`, `su`, `sudo-su`,
 | `inv_ctros.go`, `inv_ctros_linux.go`, `inv_ctros_other.go` | a container's OS and packages | Read through `/proc/<pid>/root`, never by exec. Paths resolve inside the container's root (`openat2` with `RESOLVE_IN_ROOT`, `os.Root` as fallback). The same read exists as a shell function (`ctrShFuncs`); `TestContainerFactsShMatchesGo` holds the two to shared fixtures |
 | `inv_health.go` | `--health`: one health line per machine | `healthFromProc` is one parser over `/proc` text, used by the binary and by the shell probe. Thresholds are the constants at the top of the file and travel in the census (`Thresholds`) |
 | `inv_gpu.go` | `--health`: the GPU census, host first | `listPCIGPUs` reads sysfs whatever driver holds the card; `placeGPUs` is pure; `gpuTelemetry` is the replaceable seam between the driver's library and `nvidia-smi`. Design: [ADR-0008](adr/0008-health-and-host-first-gpu-census.md) |
+| `inv_guestgpu.go` | `--health` on a hypervisor: `guest_has_gpu` and `guest_gpu_type` on every `vm` line | `guestGPUFacts` is pure: one domain's host devices (`domainRead`) against the host's cards. `applyGuestGPUFacts` writes the facts and the `vms/gpu` source. An unread definition, or a mediated device no card lists, gives no fact, never `no` |
+| `resident.go`, `resident_store.go` | the resident inventory: each domain's host devices kept in memory, when the daemon was started with `--resident-inventory` | The poller (`residentInventory`) gets libvirt through `residentLibvirt`, an interface with no agent and no write call (`TestResidentPollerCannotCallAnAgent` also bans them from the source). One call in flight, a deadline per call and per pass; a failed read never replaces a held value. `residentStore` is the bounded map by domain UUID. A census asks `serve`, which gives a held value only while it is younger than `residentMaxAge` and the domain's live id and state match; `TestResidentPropertyMemoryEqualsLive` holds a census served from memory equal to one read live. Tests drive it on a fake clock (`testing/synctest`) against the stand-in hypervisor |
 
 Rules that hold across the collectors:
 
@@ -621,7 +646,10 @@ reaches libvirt), `daemon/libvirt.go` (connection, domains, addresses),
 compressed command replies), `daemon/guest_install.go` (the write
 path),
 `daemon/guest_ops.go` (request handlers), `daemon/guest_trust.go` (which
-guest binary may run), `cli/guest.go`, `cli/guesttrust.go`.
+guest binary may run), `daemon/guest_sshkeys.go` (`guest-ssh-keys`: the
+agent's own ssh-key calls, used when `guest-info` lists them enabled,
+`checkSSHKeysRequest` before libvirt is opened), `cli/guest.go`,
+`cli/guesttrust.go`.
 [ADR-0003](adr/0003-guest-agent-transport.md).
 
 - `openLibvirt` tries the sockets in `libvirtSocketPaths`, read-write
@@ -815,6 +843,85 @@ without a restart.
 - `kernelDefaultTimeout` is 4 minutes, above `daemon.KernelSelfWorstCase`
   (six command timeouts of 30 s).
 
+## BMC inventory
+
+`redfish/` (the reading), `cli/bmc.go` (the verb).
+
+- `client.go`: `ParseEndpoint` refuses `http://`, a user-info part and a
+  path. `NewClient` verifies TLS itself in `VerifyConnection` (the stdlib
+  check is off so that the presented fingerprint is known whatever the
+  verdict): a `--pin` match, else `--insecure`, else a chain to the roots
+  that names the address (`verdict`); a refusal is a `TLSError` carrying
+  the fingerprint. `getOnlyTransport` refuses every method but GET and any
+  path under `/Actions/`; `CheckRedirect` refuses another host or port; no
+  proxy. `ParseCredentials` reads `user:password`, split at the first colon.
+- `crawl.go`: `Walk` is breadth first from `/redfish/v1`, one request at a
+  time, within `Limits.MaxResources` and the context's deadline, one retry
+  after a 503 or 429 with `Retry-After` (at most 10 s). `follow` skips action
+  targets, `/JsonSchemas`, `/Registries`, `$metadata`, and the members of
+  entry and signature collections unless `AllLogs` (`isBulk` also stops
+  their next pages). Links are sorted, so the order is the same every run.
+- `report.go`, `parts.go`: `Build` makes the report; `newNormalizer`
+  dispatches on the bare `@odata.type`. `idValue` leaves a blank or
+  placeholder identity out and names it in `Blank` (`clean` holds the
+  placeholders); `add` strips an `Absent` part to its location; `finish`
+  folds PCIe functions into their device, counts a socket's listed cores and
+  threads and a secure-boot database's entries, and writes the notes.
+  `biosSettings` diffs the `@Redfish.Settings` object against the current
+  attributes (`pending`). A settings object is not a part of its own.
+- `run.go`: `Inventory` reads the service root first, so TLS,
+  reachability and "is this Redfish" are settled before the walk, and maps
+  a whole-call failure to an error code.
+- `cli/bmc.go`: in-process by default (`bmcLocal`), or `bmcStaged` through
+  `runStagedAttemptsInput`, the staged run with a stdin payload
+  (`sessionExecInput` in `cli/staged.go`). `bmcSelfArgs` puts the pins and
+  limits on the command line and never the account. `--self --json` exits 0
+  whenever it printed a report: the report carries the verdict, and a
+  staged run that exits non-zero has its output treated as a failure.
+  After the reads, a call that is not `--self` and not `--no-save` hands
+  each report to `saveBMCReport`.
+- `cli/bmcstore.go`: the report store, `~/.hauntty/bmc/<address>/` under
+  `bmcStoreRoot`. `saveBMCReport` writes a read that did not fail as a whole,
+  without `Resources`, through `writePrivate` (0600; directories 0700), and
+  keeps the newest `bmcKeep` (20) of `savedBMCReports`, removing the rest
+  through `osguard`. `loadBMCReports` reads the newest regular file of each
+  BMC and skips, with a note, one that is not a `bmc/v1` report.
+  `censusBMC` turns a report into what an answer needs: the system UUID, the
+  host's MACs (`host_nic` `mac` and `permanent_mac`, `network_port` and
+  `network_function` `mac`; a `bmc_nic` is not the host's), the secure-boot
+  and credential-bootstrapping verdicts, the blind spots counted (an
+  `absent` one excluded, a denied vendor one as `OEMUnreadable`), one
+  `BMCPart` per part with its reading and units (no units without a
+  reading), and the firmware rows.
+- `census/bmc.go`: `BMCReport` is that shape; this package knows nothing of
+  Redfish or files. `Doc.JoinBMC` joins the reports to the root machines by
+  `HWUUID` or a shared MAC in `NICMACs`, never by name, refuses an
+  ambiguous match either way and returns the notes; the result is
+  `Doc.BMC`, by path. `bmcEntries` makes the `bmc`, `hw` and `fw` lines,
+  which `flatMachinesBMC` adds to a root machine only. `AsksBMC` says
+  whether a question needs the join; `HasHWIdentity` whether a census
+  carries what it joins by. `BMCArea` (`bmc`) is the area `notReadFor`
+  names on a machine with no report joined.
+- `cli/frontresolve.go`: `frontAnswers` loads and joins the reports when a
+  question `AsksBMC`, and prints each note on stderr (`hauntty: note:`).
+  `frontAsk` does not answer such a question from a saved census without
+  `HasHWIdentity`. `collectFor` narrows a question that needs only the BMC
+  to the `vms` part.
+- `daemon/inv_hwid.go`: `hardwareIdentity` reads the hardware identity a
+  census records (`NICMACs`, `HWUUID` of `protocol.InventoryInfo`) from a
+  sysfs root: the `address` of each interface under `class/net` that has a
+  `device` link, and `class/dmi/id/product_uuid` where readable.
+- Tests: `redfish/fake_bmc_test.go` is a TLS stand-in BMC that records
+  every request. `TestOnlyGETIsEverSent`, `TestTransportRefusesWriteMethods`,
+  `TestNoWriteMethodInSource`, `TestRedirectElsewhereRefused`,
+  `TestCredentialsNeverInReport`, `TestTLSPinVerifiesAndRefuses` pin the
+  rules above; `TestNormalisedInventory` the parts. `TestHardwareIdentity`
+  (physical NICs only, the UUID), `TestBMCReportStore` (modes, what is left
+  out, the newest kept, what an answer takes from a report), `TestJoinBMC`
+  (by MAC, by UUID, both ambiguities, a census without identity),
+  `TestAskBMCKinds` (answers, and `unread (bmc)` where nothing is joined)
+  and `TestBMCEntriesLeaveOutWhatIsNotServed` pin the join and the store.
+
 ## `wait --until`
 
 `cli/until.go`. One remote exec of a POSIX `sh` loop (`untilScript`). The
@@ -877,7 +984,9 @@ target is retried.
 
 All client-side: no daemon request, response or field was added for any of
 it. What an answer is computed from is in `internal/census`; the verbs, the
-targets and the records of what was printed are in `internal/cli`.
+targets and the records of what was printed are in `internal/cli`. The gate an
+agent harness runs (`hauntty hook`) is here too: the last four rows, which
+judge a command line against these rules before the harness runs it.
 
 | File | Holds |
 |---|---|
@@ -892,9 +1001,18 @@ targets and the records of what was printed are in `internal/cli`.
 | `cli/front.go` | The front door's grammar and verbs: the target grammar (`parseTargets`; an answer handle's machines taken literally), the caller's identity and its auto sessions (bound on this client when opened; only bound sessions are reused or swept), `ask`, `run` (the change guard), `gc`. |
 | `cli/frontresolve.go` | The one list: `frontResolve` routes each host to the session this client bound for it and resolves its guests against its own guest list (`frontGuestsFn`); `frontCollect` takes the census of the list (`frontCensusFn`; full on a first look, else narrowed to `collectFor`'s parts; either is saved and recorded, a narrowed one with its parts (`frontRecord.Collected`) and never as a baseline; a proof's collections (`collectProof`) are not saved) and maps each session to its census root (`census.Fleet.RootOf`); `cutTo` / `frontAnswers` answer over the list and name every machine of it not read, with why; the caller's saved censuses and baselines (`front-<caller>.json`, stale after a change); `runOnList` / `fanPlan` run on the list and report what cannot run. |
 | `cli/inventory.go` | `--collect` (hidden, refused outside the staged `--self` run and the front door): a census narrowed to some parts, run by this build's collectors in the caller's session; `applyCollect` / `trimCensus` (`trimOwn` for one machine's own parts: a host that is not a target keeps only its domain list) cut the record to those parts and say so (`collected=`, `+collect=` in `reach=`, `collected` on each machine). The in-process selector is `daemon.CensusOpts.Areas`, which no request sets. |
-| `cli/handles.go`, `cli/fill.go` | Handles: records of what an output printed (`~/.hauntty/census/handles.json`, numbered under a lock, bound to the caller); `hauntty fill` (fails closed, writes through a temporary file and a rename; with targets, answers the template's `{{ask: …}}` about the list); the `.md` forms. |
+| `cli/handles.go`, `cli/fill.go` | Handles: records of what an output printed (`~/.hauntty/census/handles.json`, numbered under a lock, bound to the caller; a file that is not a store is refused and never written over: `readHandleStore`); `hauntty fill` (fails closed, writes through a temporary file and a rename; with targets, answers the template's `{{ask: …}}` about the list); the `.md` forms. |
 | `cli/proof.go` | `run --change --verify` (the query collected on the list before and after, transitions grouped, every machine not verified named with why, named `[c1]`), `hauntty baseline` and `hauntty changed` (a full census of the targets diffed with the caller's first one by `--diff`'s code). |
-| `cli/profile.go`, `cli/agentout.go` | Who is calling, decided once; the agent profile's outputs: lines under contract, bounded, written once whatever stdout is, and a `next:` line that keeps the call's scope. |
+| `cli/ensure.go` | `hauntty ensure`: the plan (a narrowed census for the cohort, the check on every machine, recorded as an answer with `handleRecord.Plan`), `--rehearse` (kept in `ensure/rehearsals-<caller>.json`), `--yes` (refused without a standing rehearsal per cohort; the canary of each cohort, then waves; `finishProof` records `[cN]` with `changeRecord.Converge`). Experimental, as `cli/undo.go` is. Waves are pinned by `TestEveryCohortsCanaryGoesAloneFirst`, `TestAnUnreadCanaryStopsTheRollout`, `TestAnUnverifiedMachineStopsTheNextWave` and, for what `--max-fail` never allows (`waveRun.halt`), `TestMaxFailToleratesNoCanaryAndNoUnknown`. |
+| `cli/changes.go` | The change record, `~/.hauntty/changes/<change id>/`, from which an undo works: `changeStore` (`newChange`, `openChange`, `changesNamed`), one file per machine written and synced before the machine is touched (`writeDurable`), read only when it is the account's own (`readPrivate`), one call at a time (`tryLock`); which machines an undo looks at (`changeStore.undoable`: `mayDiffer`, and `landLater`, those that were unknown once); and what an interrupt does (`ensureSignals`, `stopper`). Pinned by `TestAClientThatDiesLeavesARecordAnUndoCanUse`, `TestAClientThatDiesInTheWavesCensusLeavesTheStateAfter`, `TestAMachineThatWasUnknownCanBeUndoneAgain`, `TestAMachineIsNotTouchedWithoutItsRecord`, `TestUndoRefusesARecordItCannotTrust` and `TestASignalStopsBeforeTheNextMachine`. |
+| `cli/ensure_spec.go`, `cli/ensure_recipes.go` | The change spec format (`parseSpec`, `ensureSpec.validate`, `ensureSpec.digest`), the flags as a spec (`flagSpec`), and the recipe table (`recipes`, `writeRecipeCard`): each recipe builds a spec. |
+| `cli/ensure_steps.go`, `cli/ensure_io.go` | The steps on one machine (`converger.converge`, `rehearse`, `undo`, `leftAsFound`) and what they ask of it (`ensureIO`: run, read, write, the agent's ssh calls; `realEnsureIO` through sessions, push/pull and guest-*; `ensureIOFn` is the test seam). A file at one moment is a `fileState`, and every comparison of one goes through `fileState.differs`: bytes, owner, group, mode, symlink. `notWritable` makes a file that could not be kept, or was not looked at, `cannot` before any write (`TestAHostFileTheAccountCannotKeepIsCannot`, `TestAPathNobodyLookedAtIsNotWritten`). `undone` is said only after `leftAsFound` (`TestAnUndoThatRestoresNothingIsNotUndone`, `TestAFailedApplyNothingCanJudgeIsNotUndone`), and a step that may still be running makes the machine `unknown`, with no undo started (`TestAGuestStepPastItsDeadlineIsUnknown`, `TestAWriteWithoutAnAnswerIsUnknown`). `stepOf` makes a step's result of a row: one with no exit code is no result (`TestAStepWithNoResult`, `TestACheckThatNeverRanIsNoAnswer`), and may still run unless the daemon says it never did (`protocol.SaysNeverRan`, `TestAHostStepWithNoExitCodeMayRunUnlessItNeverDid`). `captureCommand` ends a captured state with a mark, so that its last bytes are known and a cut one is not a state (`TestACapturedStateIsItsBytes`). `converger.look` is the first check with the ids of a wanted owner (`ownerCommand`), which go with the write (`fileState.give`, `TestTheWantedOwnerTravelsWithTheWrite`). An undo skips the reload only in the run that made the change, where neither an apply nor the reload was sent (`TestAnUndoInTheSameRunSkipsAReloadNobodyNeeds`, `TestAnUndoReloadsAfterAnApplyThatWasSent`, `TestALaterUndoAlwaysReloads`). An undo in the same run compares a state that was captured after the change before it restores (`converger.changedSince`, `TestAnEditDuringTheVerifyCensusIsNotOverwritten`). |
+| `cli/undo.go` | `hauntty undo` by `{{cN}}` or change id: the undo from the change record (`converger.undoLater`), a plan unless `--yes`. Nothing is restored on a machine edited since (`TestUndoLeavesAFileChangedSince`, `TestUndoLeavesAStateChangedSince`); where there is no recorded state to compare with (`ensureSpec.uncompared`), the plan and the result say so (`TestAnUndoThatCannotCompareSaysSo`). A machine that is undone and was unknown once is only compared (`converger.lookAgain`, for the plan `undoOptions.look`), and taken back again only with `--again` (`TestAnUndoneMachineIsTakenBackAgainOnlyWhenAsked`, `TestAMachineThatDiffersAfterAnUndoStopsNothing`). |
+| `cli/profile.go`, `cli/harness.go`, `cli/agentout.go` | Who is calling, decided once (the variables an agent harness sets are one table, `harnessVars`, which the contract's table equals); the agent profile's outputs: lines under contract, bounded, written once whatever stdout is, and a `next:` line that keeps the call's scope. |
+| `cli/hook.go` | The gate's verb, `hauntty hook claude`: one JSON event in on stdin, at most one answer out in the harness's own hook format (a refusal, text added beside the command's result, or nothing), on the PreToolUse event for a `Bash` command and on the SessionStart event for a compaction or a clear. It does not rewrite the command, exits 0, writes nothing on stderr, makes no network call; it fails open (unreadable or oversized stdin, a line it cannot split, an unwritable state directory, an internal error: no answer and one `error` row), and a call with no `session_id` still gets refusals and notes, only no brief. `--print-settings` prints the settings stanza and reads nothing; no harness configuration is ever written, and `hook claude` is the only adapter built. Pinned by `TestTheHookFailsOpen` and `TestTheGateLogHoldsNoCommandText`. |
+| `cli/gaterules.go` | What one command line decides: `judgeCommand` splits it, finds its hauntty calls (`gateCallsOf`: written as a command of this shell, under an output-condensing wrapper, or as the program `xargs` runs) and refuses in the order wrap, json, filter, redirect, the whole line that holds the call. `gateExemptVerbs` are the verbs a filter or a redirect is allowed for (the documents and the verbs that print remote raw material), `--help` on any call joins them. A refusal's three lines are the rule as the brief states it (`briefRule`, the prefix in `gateRulePrefix`), the pipeline as written, and the call to run; what the text cannot decide is one of `gateNotes` (a loop of this shell or `xargs`, a remote command that loops, an `ask` on targets `askedRecently` says this caller asked within `fanMaxAgeDefault`). Pinned by `TestTheGateRefusesWhatTheBriefForbids`, `TestTheGateNotesWhatItCannotDecide` and `TestEveryRuleTheGateQuotesIsALineOfTheBrief`. |
+| `cli/shellsplit.go` | `splitShell`: one line of shell text into its simple commands, pipelines, redirections and the compounds around them, by the shell's own rules for quotes, here-document bodies, escapes, substitutions, reserved words and loops, so what the gate reads as a command is what the shell would run. Pure: it runs nothing, and a line it cannot split with certainty is an error the gate answers to by saying nothing. `FuzzSplitShell` holds that a line either splits or is refused whole. Pinned by `TestTheSplitterReadsCommandsAsAShellDoes`. |
+| `cli/gatestate.go` | What the gate remembers between one call and the next, in the client's state directory: `claimBrief` says whether this harness session is being given the brief (one empty `gate/<digest>.brief`, created with `O_EXCL`, so of two racing calls one is the first), `forgetBrief` removes that record when the context is compacted or cleared, `pruneGateRecords` drops the records older than `gateRecordMaxAge` (called by `hauntty clean`), and `logGate` appends one `gateRow` to `gate.jsonl` with one write, so a line either is in the log whole or is not in it. No row holds the command, its arguments or a target. Pinned by `TestTheGateLogHoldsNoCommandText`, `TestGateRowsAreOneLineEachWithKeysInOrder` and `TestTheBriefRecordIsClaimedOncePerSession`. |
 
 Tests: where a command runs and whose session is used are held in
 `cli/fantargets_test.go` and `cli/front_targets_test.go`, that nothing
@@ -905,7 +1023,20 @@ scripted daemons whose guest lists, censuses and guest commands the test
 sets), `cli/fill_test.go`, `census/ask_property_test.go` (every answer
 against a brute force over the flat lines), `census/class_test.go`,
 `census/agree_test.go`; `internal/daemon/inventory_areas_test.go` holds the
-collectors a narrowed census runs.
+collectors a narrowed census runs. `cli/ensure_test.go` drives plan,
+rehearsal, roll-out, proof and undo on that fleet with the machines' files
+and state in `cli/ensure_fake_test.go`, every refusal
+(`TestEnsureRefusals`), and a property test that a rehearsal leaves its
+machine byte-identical wherever it fails
+(`TestEnsureRehearsalLeavesTheMachineByteIdentical`);
+`cli/ensure_files_test.go` holds what a change may do to a file's owner,
+group and mode, and to a symlink;
+`cli/changes_test.go` holds the change record and `cli/ensure_waves_test.go`
+the order of a roll-out;
+`cli/ensure_recipes_sh_test.go` runs the recipes' shell with `/bin/sh`, and
+`dash` where there is one, against a directory that stands for the machine;
+`daemon/guest_sshkeys_test.go` drives `guest-ssh-keys` against the
+stand-in agent, which models the three ssh calls.
 
 ## The census data contract
 
@@ -1010,7 +1141,8 @@ positional tokens or closing an open enum is `v2` and a changelog entry.
   by `TestANoteNamesTheRuleWhereItIsBroken` and
   `TestNoNoteInTheScriptProfile`.
 - Printing any form calls `noteGuideRead`, which writes the time to
-  `~/.hauntty/guide-read`. `guideOffer` (`cli/connectfirst.go`) ends an
+  `~/.hauntty/guide-read`, and so does the harness gate when it delivers the
+  brief (`runHook`, `cli/hook.go`). `guideOffer` (`cli/connectfirst.go`) ends an
   agent-profile command with an offer of the guide unless that stamp, or
   `guide-offered`, which the offer itself writes, is less than an hour old.
 - All three forms append `~/.hauntty/guide.local.md` when it exists, under a

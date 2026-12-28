@@ -122,6 +122,7 @@ func redirTargets(line string) []string {
 // the machine: here it is whichever sh this test runs on (dash where it is
 // installed, too).
 func TestGuestProbeScriptRunsUnderSh(t *testing.T) {
+	t.Parallel()
 	script := GuestProbeScript(CensusOpts{Kernel: true, Packages: []string{"openssl"}, Units: []string{"ssh.service"}})
 	shells := []string{"sh"}
 	if _, err := exec.LookPath("dash"); err == nil {

@@ -23,11 +23,22 @@ func execSchema() map[string]any {
 		execResult{}, eachOutputShape{})
 }
 
-// schemaText is the schema `--schema <which>` prints: the exec envelopes
-// here, the census outputs from the registry.
+// ensureSchema describes `ensure --json` and `undo --json`: a plan, a
+// rehearsal, or a roll-out (an undo is one, with undo_of).
+func ensureSchema() map[string]any {
+	return census.Schema("ensure-v1.schema.json", "hauntty ensure --json: a plan, a rehearsal, or a roll-out (and hauntty undo --json)",
+		"ensure <targets> <change> --json prints a plan {handle, name, spec, lines[], unread[], machines{}}; --rehearse --json a rehearsal {machine, cohort, held, failed_at, proof}; --yes --json (and undo --yes --json) a roll-out {handle, waves[], stopped, proof[], not_shown, machines[]}, one proof per machine with its steps, file digests and state digests. Properties are only ever added; ignore the ones you do not know.",
+		planOutput{}, rehearsalOutput{}, rolloutOutput{})
+}
+
+// schemaText is the schema `--schema <which>` prints: the exec and ensure
+// envelopes here, the census outputs from the registry.
 func schemaText(which string) (string, error) {
-	if which == "exec" {
+	switch which {
+	case "exec":
 		return census.SchemaJSON(execSchema())
+	case "ensure":
+		return census.SchemaJSON(ensureSchema())
 	}
 	return census.SchemaText(which)
 }

@@ -17,6 +17,7 @@ import (
 // disproves; each document that states the shares gives them exactly, as
 // the wrapper cuts them, compressed and plain.
 func TestTheGuestReplyBoundIsStatedFromItsConstant(t *testing.T) {
+	t.Parallel()
 	// README.md is whichever the tree has: this test runs on the published
 	// tree too, where the README is the published one.
 	docs := []string{

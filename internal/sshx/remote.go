@@ -19,6 +19,10 @@ type RemoteState struct {
 	// List is every live session the remote `list` printed, primary
 	// included — what an upgrade through the remote CLI must re-create.
 	List []RemoteSession
+	// ResidentInventory: the remote `list -v` printed the daemon's line with
+	// `resident-inventory`, so it was started with that flag. A binary or a
+	// daemon that predates the word never prints it: false, "not asked".
+	ResidentInventory bool
 }
 
 // RemoteSession is one session line of the remote binary's `list` text.
@@ -34,7 +38,9 @@ type RemoteSession struct {
 // print its version. The remote `list` is run BY the remote binary, so when
 // the daemon runs older code than that binary the skew line appears there.
 func ProbeRemote(host string) (RemoteState, error) {
-	out, err := sshRun(host, guardedSh(RemoteBinary, "__ht list 2>&1; echo __HAUNTTY_VERSION__; __ht version 2>&1"))
+	// The verbose list comes last and on its own: a binary whose list has no
+	// -v prints an error there, which only leaves the flag unreported.
+	out, err := sshRun(host, guardedSh(RemoteBinary, "__ht list 2>&1; echo __HAUNTTY_VERSION__; __ht version 2>&1; echo __HAUNTTY_VERBOSE__; __ht list -v 2>&1"))
 	if err != nil && strings.TrimSpace(out) == "" {
 		return RemoteState{}, err
 	}
@@ -43,6 +49,7 @@ func ProbeRemote(host string) (RemoteState, error) {
 
 func parseRemoteProbe(out string) RemoteState {
 	var st RemoteState
+	out, verbose, _ := strings.Cut(out, "__HAUNTTY_VERBOSE__")
 	listPart, verPart, _ := strings.Cut(out, "__HAUNTTY_VERSION__")
 	if v := strings.TrimSpace(verPart); strings.HasPrefix(v, "hauntty ") {
 		st.BinaryVersion = strings.Split(v, "\n")[0]
@@ -71,7 +78,22 @@ func parseRemoteProbe(out string) RemoteState {
 	if st.PrimarySID != "" && st.DaemonVersion == "" {
 		st.DaemonVersion = st.BinaryVersion
 	}
+	st.ResidentInventory = st.PrimarySID != "" && verboseListsResident(verbose, st.PrimarySID)
 	return st
+}
+
+// verboseListsResident reports whether a remote `list -v` printed the line
+// of the daemon whose socket is sid ("  daemon <sid>  <version>  leases=…
+// orphan-grace=…") ending in the word resident-inventory. Only that daemon
+// line counts: a session's cwd or name is text a client does not control.
+func verboseListsResident(verbose, sid string) bool {
+	for _, line := range strings.Split(verbose, "\n") {
+		f := strings.Fields(line)
+		if len(f) >= 3 && f[0] == "daemon" && f[1] == sid && f[len(f)-1] == "resident-inventory" {
+			return true
+		}
+	}
+	return false
 }
 
 // parseRemoteSession reads one session line of `hauntty list`:
@@ -209,6 +231,29 @@ func looksLikeSID(s string) bool {
 // with ~/.hauntty as its base directory (writable without root), and prints
 // HAUNTTY_SID=... before it enters its accept loop.
 func startRemoteDaemon(host, remotePath string, name string) (string, error) {
+	return startRemoteDaemonWith(host, remotePath, name, DaemonFlags{})
+}
+
+// DaemonFlags are the options a daemon is started with beyond its name.
+// Each is a switch that becomes fixed text of the start line: nothing a
+// caller or a host supplies is embedded in it.
+type DaemonFlags struct {
+	// ResidentInventory starts the daemon with --resident-inventory: on a
+	// host with libvirt it keeps each domain's host devices in memory, read
+	// from libvirt with no request in flight. Off unless the operator asked.
+	ResidentInventory bool
+}
+
+// args is the flags as the text appended to the start line.
+func (f DaemonFlags) args() string {
+	if f.ResidentInventory {
+		return " --resident-inventory"
+	}
+	return ""
+}
+
+// startRemoteDaemonWith is startRemoteDaemon for a daemon with flags.
+func startRemoteDaemonWith(host, remotePath string, name string, flags DaemonFlags) (string, error) {
 	nameArg := ""
 	if name != "" {
 		// Embedded unquoted in the remote command line, and not every caller
@@ -219,7 +264,7 @@ func startRemoteDaemon(host, remotePath string, name string) (string, error) {
 		}
 		nameArg = " --name " + name
 	}
-	out, err := sshRun(host, daemonStartCmd(remotePath, nameArg))
+	out, err := sshRun(host, daemonStartCmd(remotePath, nameArg+flags.args()))
 	if err != nil {
 		if out != "" {
 			return parseSID(out)
@@ -242,7 +287,8 @@ func parseSID(output string) (string, error) {
 // /bin/sh, never the login shell: on macOS that is zsh, whose default BG_NICE
 // starts every `&` job at nice +5, and the daemon, its session shells and
 // every command run through them inherit it. Started through /bin/sh they
-// all run at nice 0. remotePath and nameArg contain no single quotes.
+// all run at nice 0. remotePath and nameArg (the checked name and the fixed
+// text of DaemonFlags) contain no single quotes.
 //
 // The boot output goes to ~/.hauntty/boot.out, not to a fixed name in /tmp:
 // a redirection there would write through a symlink another user planted.

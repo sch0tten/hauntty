@@ -124,6 +124,7 @@ func TestKillOfThePrimaryIsRefusedWhileOtherSessionsLive(t *testing.T) {
 // end, the kill is acknowledged first, the daemon then ends the connection
 // and removes its published name.
 func TestKillWithStopDaemonStopsTheDaemon(t *testing.T) {
+	t.Parallel()
 	h, stopped := stoppableDaemon(t)
 	c := h.dial(t)
 	side := c.do(&protocol.Request{Op: protocol.OpSpawn, Name: "side"})

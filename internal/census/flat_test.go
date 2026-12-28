@@ -392,3 +392,38 @@ func TestBypassedGuestBinaryIsInfoNotBlind(t *testing.T) {
 		t.Errorf("%d blind line(s) for a bypassed binary", blind)
 	}
 }
+
+// guest_has_gpu / guest_gpu_type: written where the hypervisor's
+// definition was read, absent where it was not — never no.
+func TestFlatGuestGPUFields(t *testing.T) {
+	inv := &protocol.InventoryInfo{
+		Hostname: "node01",
+		TakenAt:  "2026-12-01T18:00:00Z",
+		Sources:  []protocol.SourceInfo{{Area: "vms", Source: "libvirt", Status: "ok"}},
+		VMs: []protocol.VMInfo{
+			{Name: "app01", State: "running", GuestHasGPU: "yes", GuestGPUType: []string{"Example GPU 96G", "Example GPU 96G"}},
+			{Name: "db01", State: "shut off", GuestHasGPU: "no"},
+			{Name: "gw01", State: "running"},
+		},
+	}
+	out := renderFlat(t, Doc{Single: inv})
+	for _, want := range []struct{ prefix, suffix string }{
+		{"node01 vm app01 state=running", ` guest_has_gpu=yes guest_gpu_type="Example GPU 96G"`},
+		{"node01 vm db01 state=", " guest_has_gpu=no"},
+	} {
+		found := false
+		for _, l := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+			if strings.HasPrefix(l, want.prefix) && strings.HasSuffix(l, want.suffix) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("flat output lacks the line %q…%q\n%s", want.prefix, want.suffix, out)
+		}
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "node01 vm gw01 ") && (strings.Contains(l, "guest_has_gpu") || strings.Contains(l, "guest_gpu_type")) {
+			t.Errorf("not read must write nothing, not no: %s", l)
+		}
+	}
+}

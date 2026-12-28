@@ -157,6 +157,7 @@ type flatRoot struct {
 	Path string
 	Inv  *protocol.InventoryInfo
 	Err  string // census failed: a machine line + a blind line say so
+	BMC  *bmcJoined
 }
 
 // flatEntries renders every root to entries, machine by machine (depth
@@ -171,7 +172,7 @@ func flatEntries(roots []flatRoot) []FlatEntry {
 			out = append(out, m, FlatEntry{Path: r.Path, Kind: "blind", ID: []string{"census"}, Note: FlatNote(firstNonEmpty(r.Err, "census failed"))})
 			continue
 		}
-		out = append(out, flatMachines(r.Inv, r.Path)...)
+		out = append(out, flatMachinesBMC(r.Inv, r.Path, r.BMC)...)
 	}
 	return out
 }
@@ -181,6 +182,12 @@ func flatEntries(roots []flatRoot) []FlatEntry {
 // where the census was blind: a guest's "not censused" reason sits on the
 // guest's own path.
 func flatMachines(inv *protocol.InventoryInfo, root string) []FlatEntry {
+	return flatMachinesBMC(inv, root, nil)
+}
+
+// flatMachinesBMC is flatMachines with a BMC report joined to the root
+// machine (Doc.JoinBMC): its bmc, hw and fw lines are the root's.
+func flatMachinesBMC(inv *protocol.InventoryInfo, root string, bmc *bmcJoined) []FlatEntry {
 	sum := BuildSummary(inv)
 	// buildInvSummary names the root by hostname; the caller's path wins.
 	host := inv.Hostname
@@ -235,6 +242,9 @@ func flatMachines(inv *protocol.InventoryInfo, root string) []FlatEntry {
 		}
 		if inv != nil {
 			es = append(es, flatContents(inv, path)...)
+		}
+		if vm == nil {
+			es = append(es, bmcEntries(path, bmc)...) // the server's own BMC: a root machine only
 		}
 		// What follows from this machine's own lines: which
 		// container publishes a listening port, and the count line.
@@ -332,6 +342,8 @@ func flatVMs(inv *protocol.InventoryInfo, path string) []FlatEntry {
 		}
 		e.Set("note", vm.NestNote)
 		e.Set("info", vm.NestInfo)
+		e.Set("guest_has_gpu", vm.GuestHasGPU)
+		e.Set("guest_gpu_type", sortedJoin(vm.GuestGPUType))
 		es = append(es, e)
 	}
 	return es

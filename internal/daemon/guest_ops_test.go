@@ -37,6 +37,7 @@ func estate(t *testing.T) (*fakeHypervisor, map[string]*fakeGuest) {
 }
 
 func TestListGuests(t *testing.T) {
+	t.Parallel()
 	h, g := estate(t)
 	build := deployBuild(`[ "$1" = version ] && echo "hauntty v0.0.1 (test build)"`)
 	if _, err := guestDeploy(h.conn(), g["web01"].dom, "web01", "", build); err != nil {
@@ -230,6 +231,7 @@ func TestExecInGuest(t *testing.T) {
 // it could not reach without calling the run a failure, and with a filter
 // never writes outside it.
 func TestDeployToGuests(t *testing.T) {
+	t.Parallel()
 	build := deployBuild("echo a build")
 	holds := func(guest *fakeGuest) bool {
 		got, err := os.ReadFile(guest.agent.hostPath(defaultGuestDest))
@@ -327,6 +329,7 @@ func TestDeployToGuests(t *testing.T) {
 // made beside the destination; where the image blocks guest-exec it is
 // written in place and the result says so.
 func TestPushToGuest(t *testing.T) {
+	t.Parallel()
 	data := payload(2*protocol.GuestFileChunk + 17)
 	opened := func(agent *fakeAgent) []string {
 		var paths []string
@@ -455,6 +458,7 @@ func TestGuestPushAndPullRefuseBeforeOpening(t *testing.T) {
 }
 
 func TestPullFromGuest(t *testing.T) {
+	t.Parallel()
 	h := newFakeHypervisor(t)
 	agent := h.addGuest("web01").agent
 	data := payload(3*protocol.GuestFileChunk + 5)

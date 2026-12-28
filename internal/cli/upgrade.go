@@ -20,6 +20,17 @@ type upgradeOptions struct {
 	force     bool
 	json      bool
 	hostsFile string
+	// residentInventory: every daemon this upgrade restarts is restarted
+	// with --resident-inventory (see connect --resident-inventory), or,
+	// typed false, without it. Not typed, each daemon keeps what it was
+	// started with (restartFlags).
+	residentInventory bool
+	residentTyped     bool
+}
+
+// restartFlags is what this upgrade typed, for restartFlags.resolve.
+func (o *upgradeOptions) restartFlags() restartFlags {
+	return restartFlags{typed: sshx.DaemonFlags{ResidentInventory: o.residentInventory}, residentTyped: o.residentTyped}
 }
 
 // fleetHost is one upgrade candidate.
@@ -52,9 +63,14 @@ type upgradeHostReport struct {
 	WouldRefuse         bool              `json:"would_refuse,omitempty"`
 	SessionsRestored    []restoredSession `json:"sessions_restored,omitempty"`
 	SessionsNotRestored []lostSession     `json:"sessions_not_restored,omitempty"`
-	ErrorCode           string            `json:"error_code,omitempty"`
-	Error               string            `json:"error,omitempty"`
-	Hint                string            `json:"hint,omitempty"`
+	// ResidentInventory (result): the restarted daemon was started with
+	// --resident-inventory; FlagsCarried names the flags it got from the
+	// daemon it replaced rather than from this command.
+	ResidentInventory bool     `json:"resident_inventory,omitempty"`
+	FlagsCarried      []string `json:"flags_carried,omitempty"`
+	ErrorCode         string   `json:"error_code,omitempty"`
+	Error             string   `json:"error,omitempty"`
+	Hint              string   `json:"hint,omitempty"`
 
 	host fleetHost
 }
@@ -105,16 +121,23 @@ functions and aliases, background jobs, history, SIDs and seq numbers do not
 survive. A host where a session is running a command is refused under --yes
 unless --force, which kills that command.
 
+A daemon that was started with --resident-inventory is restarted with it:
+the flag is carried over (the result says so). --resident-inventory starts
+every restarted daemon with it; --resident-inventory=false starts them
+without it.
+
 --json prints one object: {client_version, executed, hosts:[{target, status,
 daemon_version, sessions[], running_commands, would_refuse,
 sessions_restored[{name, sid, old_sid, cwd, cwd_restored, note}],
-sessions_not_restored[], error_code, error}], not_preserved, summary}.
+sessions_not_restored[], resident_inventory, flags_carried[], error_code,
+error}], not_preserved, summary}.
 
 A host whose daemon already matches this client is skipped, not restarted.
 A daemon with no ssh target recorded on this client is listed under the user
 and host name it reports and is not upgraded (status unreachable, error_code
 target_not_recorded): a reported name is never connected to. Name its target.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			o.residentTyped = cmd.Flags().Changed("resident-inventory")
 			hosts, err := fleetCandidates(args, o.hostsFile)
 			if err != nil {
 				return err
@@ -157,7 +180,7 @@ target_not_recorded): a reported name is never connected to. Name its target.`,
 			}
 			for i := range rep.Hosts {
 				if r := &rep.Hosts[i]; r.Status == "stale" || r.Status == "no_daemon" {
-					executeUpgrade(r, o.force)
+					executeUpgrade(r, o.force, o.restartFlags())
 					if !o.json {
 						printUpgradeResult(r)
 					}
@@ -186,6 +209,7 @@ target_not_recorded): a reported name is never connected to. Name its target.`,
 	cmd.Flags().BoolVar(&o.dryRun, "dry-run", false, "Show the plan and exit (the default when --yes is absent)")
 	cmd.Flags().BoolVarP(&o.yes, "yes", "y", false, "Execute the upgrade (restarts daemons; their sessions end and are re-created by name and cwd)")
 	cmd.Flags().BoolVar(&o.force, "force", false, "With --yes: restart a host even when a session is running a command (that command is killed)")
+	cmd.Flags().BoolVar(&o.residentInventory, "resident-inventory", false, "With --yes: start every daemon this upgrade restarts with --resident-inventory (see `hauntty daemon --help`); =false starts them without it. Not given, a daemon that was started with it keeps it")
 	cmd.Flags().BoolVar(&o.json, "json", false, "One JSON object: the plan, or with --yes the result (sessions_restored per host)")
 	cmd.Flags().StringVar(&o.hostsFile, "hosts-file", "", "Read ssh targets from a file (one per line, # comments allowed)")
 	return cmd
@@ -320,7 +344,7 @@ func printUpgradePlan(rep upgradeReport, execute bool) {
 }
 
 // executeUpgrade restarts one host and records what it re-created.
-func executeUpgrade(r *upgradeHostReport, force bool) {
+func executeUpgrade(r *upgradeHostReport, force bool, rf restartFlags) {
 	h := r.host
 	var out *upgradeOutcome
 	var err error
@@ -329,15 +353,16 @@ func executeUpgrade(r *upgradeHostReport, force bool) {
 		// No daemon at all: a plain connect deploys and starts the
 		// current binary, which is the whole upgrade.
 		var res *sshx.BootstrapResult
-		if res, err = bootstrapHost(h.Target, "", ""); err == nil {
-			out = &upgradeOutcome{Result: res}
+		flags, _ := rf.resolve(false) // no daemon: nothing to carry over
+		if res, err = bootstrapHost(h.Target, "", "", flags); err == nil {
+			out = &upgradeOutcome{Result: res, Flags: flags}
 		}
 	case h.Sock == "":
 		// A live daemon with no local forward: stop it through its own CLI
 		// on the host, then bootstrap as for a fresh host.
-		out, err = upgradeViaRemoteCLI(h.Target, force)
+		out, err = upgradeViaRemoteCLI(h.Target, force, rf)
 	default:
-		out, err = upgradeDaemon(h.Target, h.Sock, "", "", force)
+		out, err = upgradeDaemon(h.Target, h.Sock, "", "", force, rf)
 	}
 	if out != nil && out.Before != nil {
 		r.Sessions = out.Before // the snapshot taken right before the restart
@@ -365,6 +390,7 @@ func executeUpgrade(r *upgradeHostReport, force bool) {
 	}
 	r.NowRunning = now.Version
 	r.SessionsRestored, r.SessionsNotRestored = out.Restored, out.Lost
+	r.ResidentInventory, r.FlagsCarried = out.Flags.ResidentInventory, out.Carried
 }
 
 // printUpgradeResult is the text form of one executed host.
@@ -379,6 +405,11 @@ func printUpgradeResult(r *upgradeHostReport) {
 		return
 	}
 	fmt.Printf("   now running %s; re-created %d of %d session(s)\n", shortVersion(r.NowRunning), len(r.SessionsRestored), len(r.Sessions))
+	if len(r.FlagsCarried) > 0 {
+		fmt.Printf("   %s\n", carriedNote(r.Target, r.FlagsCarried))
+	} else if r.ResidentInventory {
+		fmt.Printf("   started with --resident-inventory\n")
+	}
 	for _, x := range r.SessionsRestored {
 		mark := " "
 		if x.Primary {

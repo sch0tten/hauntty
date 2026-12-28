@@ -106,7 +106,7 @@ func caseAskKeys(c *C) {
 	c.frontCase()
 	before := c.autoSessions()
 	r := c.ok(c.front(defaultTimeout, "ask", "--keys"))
-	c.truef(len(r.Out) <= 1280, "ask --keys printed %d bytes; the card is held under 1,280", len(r.Out))
+	c.truef(len(r.Out) <= 1344, "ask --keys printed %d bytes; the card is held under 1,344 (census.CardBudget)", len(r.Out))
 	c.eq("ask --keys stderr", strings.TrimSpace(r.Err), "")
 	lines := map[string]string{}
 	for _, l := range r.lines() {

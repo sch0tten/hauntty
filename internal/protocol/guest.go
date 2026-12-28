@@ -60,6 +60,7 @@ const (
 	ErrGuestAgentUnavailable = "guest_agent_unavailable" // no agent answering, no channel, or exec disabled in the image
 	ErrGuestNoBound          = "guest_no_bound"          // the guest lacks the tools that bound a command's output: not run
 	ErrGuestReplyLost        = "guest_reply_lost"        // the command ran; its output did not arrive as the wrapper sent it
+	ErrGuestSSHDisabled      = "agent_ssh_disabled"      // guest-ssh-keys: the guest's agent does not have guest-ssh-*-authorized-keys enabled
 )
 
 // GuestBin describes a hauntty binary found inside a guest.
@@ -97,7 +98,8 @@ type GuestResult struct {
 	Deployed  bool      `json:"deployed,omitempty"` // deploy: bytes actually moved (false = already current)
 	Skipped   bool      `json:"skipped,omitempty"`  // deploy --all: this guest could not accept a binary, and that is not a failure of the run
 	Note      string    `json:"note,omitempty"`
-	Cut       *GuestCut `json:"cut,omitempty"` // exec: the output was cut in the guest at MaxGuestReply
+	Cut       *GuestCut `json:"cut,omitempty"`      // exec: the output was cut in the guest at MaxGuestReply
+	SSHKeys   []string  `json:"ssh_keys,omitempty"` // guest-ssh-keys: the user's authorized keys after the call
 }
 
 // GuestCut says how much of a guest command's output came back when the

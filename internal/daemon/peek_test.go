@@ -197,6 +197,7 @@ func TestPeekWithholdsAMaskedRunningCommand(t *testing.T) {
 // at most peekTailBytes from the end of the file, each line at most
 // peekLineMax bytes plus its note, and a line that is cut says so.
 func TestPeekOfARunningRecordIsBounded(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	dir := t.TempDir()
 
@@ -272,6 +273,7 @@ func fullTerminal() *Session {
 // decoder accepts: the newest lines, behind a line that says how many
 // older ones are left out.
 func TestPeekReplyAtItsLargestFitsInOneFrame(t *testing.T) {
+	t.Parallel()
 	sess := fullTerminal()
 	var frame bytes.Buffer
 	(&Daemon{}).handlePeek(protocol.NewEncoder(&frame), sess, &protocol.Request{Op: protocol.OpPeek, Lines: 1000})
@@ -307,6 +309,7 @@ func TestPeekReplyAtItsLargestFitsInOneFrame(t *testing.T) {
 // What fits is returned as it is; what does not loses its oldest lines,
 // and a running command's record is never what is cut.
 func TestCapTerminalLines(t *testing.T) {
+	t.Parallel()
 	lines := []string{}
 	for i := 0; i < 10; i++ {
 		lines = append(lines, fmt.Sprintf("%02d", i)+strings.Repeat("x", 98))

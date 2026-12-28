@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/digitalocean/go-libvirt"
+	"github.com/sch0tten/hauntty/internal/protocol"
 )
 
 // Writing a file into a guest and renaming it into place.
@@ -65,6 +66,13 @@ func checkGuestTemp(dest, answer string) (string, error) {
 // dest in the guest, gives it mode, and renames it over dest. On any failure
 // after the temporary file exists, it is removed.
 func guestInstall(sh guestSh, write guestWrite, dest string, data []byte, mode uint32) error {
+	return guestInstallAs(sh, write, dest, data, mode, nil, false)
+}
+
+// guestInstallAs is guestInstall with the owner, group and mode the file has
+// before the rename (nil: root's, and mode), and with noFollow a destination
+// that is a symlink refused instead of replaced.
+func guestInstallAs(sh guestSh, write guestWrite, dest string, data []byte, mode uint32, attrs *protocol.FileAttrs, noFollow bool) error {
 	out, errOut, rc, err := sh("umask 077; mktemp "+shellQuote(guestTempTemplate(dest)), 15*time.Second)
 	if err != nil || rc != 0 {
 		return shFailure("create a temporary file beside "+dest+" in the guest", rc, errOut, err)
@@ -82,8 +90,17 @@ func guestInstall(sh guestSh, write guestWrite, dest string, data []byte, mode u
 	}
 	// mv onto a directory would succeed, by putting the file inside it
 	// under its temporary name.
-	script := fmt.Sprintf("if [ -d %s ]; then echo 'the destination is a directory' >&2; exit 1; fi; chmod %04o %s && mv -f %s %s",
-		shellQuote(dest), mode, shellQuote(tmp), shellQuote(tmp), shellQuote(dest))
+	script := ""
+	if noFollow {
+		script = fmt.Sprintf("if [ -L %s ]; then echo 'the destination is a symlink: it is not replaced' >&2; exit 1; fi; ", shellQuote(dest))
+	}
+	script += fmt.Sprintf("if [ -d %s ]; then echo 'the destination is a directory' >&2; exit 1; fi; ", shellQuote(dest))
+	if attrs != nil {
+		mode = attrs.Mode
+		// Before chmod: a chown clears the setuid and setgid bits.
+		script += fmt.Sprintf("chown %d:%d %s && ", attrs.UID, attrs.GID, shellQuote(tmp))
+	}
+	script += fmt.Sprintf("chmod %04o %s && mv -f %s %s", mode, shellQuote(tmp), shellQuote(tmp), shellQuote(dest))
 	if _, errOut, rc, err := sh(script, 30*time.Second); err != nil || rc != 0 {
 		remove()
 		return shFailure("install into "+dest, rc, errOut, err)
@@ -103,11 +120,16 @@ func shFailure(what string, rc int, errOut string, err error) error {
 
 // agentInstall is guestInstall over a domain's guest agent.
 func agentInstall(l agentCaller, dom libvirt.Domain, dest string, data []byte, mode uint32) error {
-	return guestInstall(
+	return agentInstallAs(l, dom, dest, data, mode, nil, false)
+}
+
+// agentInstallAs is guestInstallAs over a domain's guest agent.
+func agentInstallAs(l agentCaller, dom libvirt.Domain, dest string, data []byte, mode uint32, attrs *protocol.FileAttrs, noFollow bool) error {
+	return guestInstallAs(
 		func(script string, deadline time.Duration) (string, string, int, error) {
 			out, errOut, rc, _, err := agentSh(l, dom, script, deadline)
 			return out, errOut, rc, err
 		},
 		func(path string, data []byte) error { return agentWriteFile(l, dom, path, data) },
-		dest, data, mode)
+		dest, data, mode, attrs, noFollow)
 }

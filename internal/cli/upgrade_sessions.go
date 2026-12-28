@@ -58,6 +58,38 @@ type upgradeOutcome struct {
 	Before   []upgradeSession
 	Restored []restoredSession
 	Lost     []lostSession
+	// Flags the new daemon was started with; Carried names those that came
+	// from the daemon it replaced rather than from the call.
+	Flags   sshx.DaemonFlags
+	Carried []string
+}
+
+// restartFlags are what a restart starts the new daemon with. A flag the
+// caller typed is used as typed, `--resident-inventory=false` included; one
+// it did not type is carried over from the daemon the restart replaces, as
+// that daemon reports it (list's resident_inventory), so an upgrade does not
+// silently take away what a host was started with. A daemon that predates
+// the report reads as started without it.
+type restartFlags struct {
+	typed         sshx.DaemonFlags
+	residentTyped bool // --resident-inventory was on the command line
+}
+
+// resolve is the flags for the new daemon given whether the old one was
+// started with --resident-inventory, and the names of the flags carried.
+func (r restartFlags) resolve(oldResident bool) (sshx.DaemonFlags, []string) {
+	f := r.typed
+	if !r.residentTyped && oldResident && !f.ResidentInventory {
+		f.ResidentInventory = true
+		return f, []string{"resident-inventory"}
+	}
+	return f, nil
+}
+
+// carriedNote is the line a restart prints for the flags it carried over.
+func carriedNote(host string, carried []string) string {
+	return fmt.Sprintf("note: %s: the new daemon keeps --%s, as the one it replaced was started (pass --%s=false to drop it)",
+		host, carried[0], carried[0])
 }
 
 // Swappable for tests: the restart's remote steps.
@@ -98,20 +130,36 @@ func snapshotFromRemote(list []sshx.RemoteSession) []upgradeSession {
 
 // snapshotDaemon lists a live daemon's sessions through its socket.
 func snapshotDaemon(sock string) (string, []upgradeSession, error) {
+	s, err := snapshotDaemonState(sock)
+	return s.version, s.sessions, err
+}
+
+// daemonSnapshot is what a restart needs of the daemon it replaces.
+type daemonSnapshot struct {
+	version  string
+	sessions []upgradeSession
+	// resident: started with --resident-inventory (false from a daemon
+	// that predates the report).
+	resident bool
+}
+
+// snapshotDaemonState is snapshotDaemon with the flags the daemon reports.
+func snapshotDaemonState(sock string) (daemonSnapshot, error) {
 	conn, err := protocol.DialDaemonTimeout(sock, 2*time.Second)
 	if err != nil {
-		return "", nil, err
+		return daemonSnapshot{}, err
 	}
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(15 * time.Second))
 	resp, err := protocol.SendRequest(conn, &protocol.Request{Op: protocol.OpList})
 	if err != nil {
-		return "", nil, err
+		return daemonSnapshot{}, err
 	}
 	if resp.Op == protocol.OpError {
-		return "", nil, fmt.Errorf("list: %s", resp.Error)
+		return daemonSnapshot{}, fmt.Errorf("list: %s", resp.Error)
 	}
-	return resp.DaemonVersion, snapshotFromInfos(resp.Sessions), nil
+	return daemonSnapshot{version: resp.DaemonVersion, sessions: snapshotFromInfos(resp.Sessions),
+		resident: resp.ResidentInventory}, nil
 }
 
 // runningIn lists the sessions running a command right now.
@@ -161,15 +209,18 @@ func sessionLabel(s upgradeSession) string {
 // reap the local socket and tunnel, bootstrap again, then re-create every
 // session by name in its cwd. Refused when a session runs a command, unless
 // force. Shared by `connect --upgrade` and `upgrade --yes`; binary is the
-// hauntty to deploy ("" = this build).
+// hauntty to deploy ("" = this build), rf the flags the call typed; one it
+// did not type is carried over from the old daemon (restartFlags).
 //
 // The snapshot is taken HERE, immediately before the kill, so a session
 // spawned (or a command started) since the plan was printed is not lost.
-func upgradeDaemon(host, sockPath, binary, fallbackName string, force bool) (*upgradeOutcome, error) {
-	_, snap, err := snapshotDaemon(sockPath)
+func upgradeDaemon(host, sockPath, binary, fallbackName string, force bool, rf restartFlags) (*upgradeOutcome, error) {
+	old, err := snapshotDaemonState(sockPath)
 	if err != nil {
 		return nil, fmt.Errorf("upgrade: list sessions before the restart: %w", err)
 	}
+	snap := old.sessions
+	flags, carried := rf.resolve(old.resident)
 	if running := runningIn(snap); len(running) > 0 && !force {
 		return &upgradeOutcome{Before: snap}, refuseRunning(host, running, "--force")
 	}
@@ -206,10 +257,11 @@ func upgradeDaemon(host, sockPath, binary, fallbackName string, force bool) (*up
 	conn.Close()
 	reapAfterKill()
 
-	out, err := bootstrapAndRestore(host, binary, snap, fallbackName)
+	out, err := bootstrapAndRestore(host, binary, snap, fallbackName, flags)
 	if err != nil {
 		return out, err
 	}
+	out.Carried = carried
 	// The restart gave the daemon a new socket and every session a new ID.
 	// What was bound through the old socket follows the sessions that were
 	// re-created under their names, so `-s <name>` keeps meaning this host.
@@ -228,20 +280,24 @@ func upgradeDaemon(host, sockPath, binary, fallbackName string, force bool) (*up
 // sessions again (the remote `list`) immediately before the stop — never the
 // plan's snapshot, which can be minutes old: a command started or a session
 // spawned since then must be refused or re-created, not silently killed. It
-// deploys this build.
-func upgradeViaRemoteCLI(host string, force bool) (*upgradeOutcome, error) {
+// deploys this build. A flag rf does not type is carried over from what
+// the remote `list -v` says of the daemon it stops.
+func upgradeViaRemoteCLI(host string, force bool, rf restartFlags) (*upgradeOutcome, error) {
 	st, err := probeRemote(host)
 	if err != nil {
 		return nil, fmt.Errorf("upgrade: list sessions before the restart: %w", err)
 	}
 	if st.PrimarySID == "" {
-		// The daemon ended since the plan: nothing to stop or re-create.
-		res, err := bootstrapHost(host, "", "")
+		// The daemon ended since the plan: nothing to stop, re-create or
+		// carry over.
+		flags, _ := rf.resolve(false)
+		res, err := bootstrapHost(host, "", "", flags)
 		if err != nil {
 			return nil, err
 		}
-		return &upgradeOutcome{Result: res}, nil
+		return &upgradeOutcome{Result: res, Flags: flags}, nil
 	}
+	flags, carried := rf.resolve(st.ResidentInventory)
 	snap := snapshotFromRemote(st.List)
 	if running := runningIn(snap); len(running) > 0 && !force {
 		return &upgradeOutcome{Before: snap}, refuseRunning(host, running, "--force")
@@ -250,18 +306,22 @@ func upgradeViaRemoteCLI(host string, force bool) (*upgradeOutcome, error) {
 	if err := stopRemoteDaemon(host, st.PrimarySID); err != nil {
 		return nil, err
 	}
-	return bootstrapAndRestore(host, "", snap, "")
+	out, err := bootstrapAndRestore(host, "", snap, "", flags)
+	if out != nil {
+		out.Carried = carried
+	}
+	return out, err
 }
 
 // bootstrapAndRestore starts the new daemon (binary; "" = this build) with
-// the old primary's name and re-creates every other session of the
-// snapshot.
-func bootstrapAndRestore(host, binary string, snap []upgradeSession, fallbackName string) (*upgradeOutcome, error) {
-	res, err := bootstrapHost(host, binary, primaryName(snap, fallbackName))
+// the old primary's name and the flags the caller asked for, and re-creates
+// every other session of the snapshot.
+func bootstrapAndRestore(host, binary string, snap []upgradeSession, fallbackName string, flags sshx.DaemonFlags) (*upgradeOutcome, error) {
+	res, err := bootstrapHost(host, binary, primaryName(snap, fallbackName), flags)
 	if err != nil {
 		return nil, err
 	}
-	out := &upgradeOutcome{Result: res, Before: snap}
+	out := &upgradeOutcome{Result: res, Before: snap, Flags: flags}
 	out.Restored, out.Lost = restoreSessions(res.SockPath, res.SID, snap)
 	return out, nil
 }
@@ -377,6 +437,7 @@ func printRestoreSummary(o *upgradeOutcome, indent string) {
 // bootstrapAccepted brings a daemon up on host after an upgrade stopped the
 // old one. The new daemon reports a new session ID, which is accepted under
 // the rule connect applies (acceptReportedSID).
-func bootstrapAccepted(host, binary, name string) (*sshx.BootstrapResult, error) {
-	return sshx.BootstrapWith(host, sshx.BootstrapOptions{Binary: binary, Name: name, AcceptSID: acceptReportedSID(host)})
+func bootstrapAccepted(host, binary, name string, flags sshx.DaemonFlags) (*sshx.BootstrapResult, error) {
+	return sshx.BootstrapWith(host, sshx.BootstrapOptions{Binary: binary, Name: name, Daemon: flags,
+		AcceptSID: acceptReportedSID(host)})
 }

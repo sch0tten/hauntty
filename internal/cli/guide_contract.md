@@ -6,7 +6,9 @@ This is the contract (`hauntty guide --contract`): every rule, stated once.
 For an agent's context use the brief (`hauntty guide`, about 3.5 KiB), because
 everything in context is re-read on every later turn. Procedures, examples
 and reference tables are in `hauntty guide --full`. Every kind a question
-can name and its keys: `hauntty ask --keys` (about 1 KiB, no target).
+can name and its keys: `hauntty ask --keys` (about 1 KiB, no target). With a
+harness gate registered (`hauntty hook`, the section below), the brief
+arrives with a session's first hauntty call.
 
 ## Getting it
 
@@ -64,8 +66,8 @@ not.
   the host itself is a target; the answer is over the list (`level=all`,
   `--level hosts|guests` narrows it).
 - **Sessions are hauntty's business.** The caller is `HAUNTTY_CALLER`, else
-  the agent harness's session id (`CLAUDE_CODE_SESSION_ID`, the only
-  harness variable read; another harness sets `HAUNTTY_CALLER`), else the
+  the agent harness's session id (the harness variables read are one
+  table, below; a harness not in it sets `HAUNTTY_CALLER`), else the
   terminal session; its sessions are `auto-<8 hex>-<host>`, bound on this
   client when they are opened. A bare name is a host, never somebody's
   session of that name. Every call first closes your own auto sessions idle
@@ -214,6 +216,11 @@ not.
   `hauntty inventory --handles` lists yours. A set label (`[S3]` of a
   digest, `[r1]` of a class table) names machines within ONE output and is
   not kept.
+- A handle file that cannot be read (`~/.hauntty/census/handles.json` cut
+  off or not JSON) gives no handle and resolves none: answers are printed
+  without `[aN]`, `{{a1}}` is refused, and a `warning:` names the file. It
+  is never written over, because numbering would start again at 1 and an
+  old `[a1]` would name another answer. Move the file away to start again.
 - **`hauntty changed <targets>`** — a full census of the targets now, with
   your baseline's facets, and the grouped diff (`inventory --diff`'s) against
   your baseline: your first full census of exactly these targets
@@ -304,9 +311,90 @@ does with the census (behaviour, stated once here):
 | `exec --on-ask`: act on machines a saved census names | 15m | `exec --max-age` (`0`: refuse every one) | it acts, as a handle does |
 | `inventory --from last` (and `inventory --ask` with no target) | 1h | `inventory --max-age` (`0`: refuse every one) | it reads, offline, and says the census's age in its header |
 
+Variables an agent harness sets, and what hauntty reads them for. hauntty's own
+are read first (`HAUNTTY_PROFILE` for the profile, `HAUNTTY_CALLER` for the
+caller); without them a harness is known by these:
+
+| variable | read for | effect |
+|---|---|---|
+| `AI_AGENT` | the profile | set to anything: the agent profile |
+| `CLAUDECODE` | the profile | set to anything: the agent profile |
+| `CLAUDE_CODE_SESSION_ID` | the caller | its value is the caller: your handles and auto sessions belong to it |
+
+A harness that sets none of them needs no change in hauntty: it sets
+`HAUNTTY_PROFILE=agent` and `HAUNTTY_CALLER=<its session id>`.
+
 For what no query can say, run your own probe — `hauntty run 'hv1/*'
 --read-only --script probe.sh` — and read the by-output or by-line lines:
 identical outputs are one line with their machines.
+
+## A stated change: `ensure`, `undo`
+
+**Experimental**: run on one site's lab machines; other systems may behave differently.
+
+`hauntty ensure` takes the state wanted: a plan `[aN]` (nothing changed),
+`--rehearse` on one machine, `--yes` in waves with a proof `[cN]`; `hauntty
+undo` takes it back. Forms, recipes and an example: `guide --full`, "A
+stated change".
+
+- **`undone` means compared.** After every undo the machine is read again
+  and compared with what was found there (each file's bytes, owner, group and
+  mode; the captured state); only one that is the same is `undone`. Else the
+  line says what differs (`undo failed`, `not undone`), or `not shown to be
+  as before`: an apply with no `capture` is believed undone only if the
+  `check` command passed with it in and fails after the undo. State a
+  `capture`.
+- **A file keeps its owner, group and mode** unless its spec names `mode=` or
+  `owner=`; the proof prints them before and after. ACLs, extended
+  attributes, hard links and times are neither kept nor compared.
+- **`unknown at <step>`**: a guest command past its deadline, a step whose
+  answer was lost, or a host's step whose session ended. It may still be
+  running there, and the machine was not put back. See that it has ended, then `hauntty undo`. Later undos
+  compare that machine again; one that `differs from what was found` is not
+  touched (exit 3): the command landed late, or somebody changed it since.
+  `undo … --again --yes` takes it back. A host's command is stopped at its
+  deadline, and the machine is undone.
+- **A cohort** is the OS, the `for` answer, the `ssh-key` route, and host or
+  guest. `--yes` needs a rehearsal of each (kept 4h). Every cohort's canary
+  goes first, alone; the next wave starts only when all so far are changed
+  and verified, or were already so. `--max-fail N` allows N others after the
+  canaries; a canary, or an `unknown` anywhere, always stops it.
+- **A plan exits** 0, also when no machine can take the change; 3 when one
+  was unread or is `cannot check` (a check that exits 126 or 127, or gave no
+  exit code, is no answer).
+- **`cannot apply`** says why: the check exited 125, the account may not
+  read the file (`ensure` adds no sudo), a path is a symlink (state its
+  target), or the account could not keep a host's file's owner, group or
+  mode, or give the `owner=` named. A guest that disables guest-exec, and a
+  daemon older than this client, cannot say whose a file is: every change of
+  a file is `cannot apply` there, and in that guest every command too.
+- **The change record** is in `~/.hauntty/changes/<change id>/` before a
+  machine is touched, and stays: it holds the previous bytes of each file.
+  `hauntty undo '{{cN}}'`, or `undo <change id>`, works from any session of
+  this account, also when the handle is gone. Without `--yes` it is a plan.
+  It takes every machine that may differ from before; where a file (its
+  owner and mode too) or the captured state was changed since, it restores
+  nothing there and says what. The exception is a machine where the state
+  the change left was not recorded (the apply failed or its end was not
+  seen, or an earlier undo failed): an edit of that state made since cannot
+  be detected and is overwritten; the plan and the result name it. It
+  always reloads; only the undo a failed roll-out runs by itself skips that,
+  where neither an apply nor the reload was sent.
+- **Ctrl-C** (INT, TERM, HUP) starts no further machine and lets the ones at
+  work end; a second one leaves at once. The record covers both.
+
+Its three rules:
+
+- NEVER SHIP TO A COHORT WHAT WAS NOT REHEARSED ON ITS CANARY: plan with
+  `hauntty ensure`, `--rehearse` on the plan, then `--yes`. Why: what works
+  on one OS or version fails on another; `--yes` refuses it.
+- ALWAYS VALIDATE BEFORE RELOAD: the daemon's own syntax check (`rsyslogd
+  -N1`, `nginx -t`, `sshd -t`) before anything reloads it. Why: a file that
+  does not parse stops the service on the whole wave. An undo validates too,
+  its files restored, before it reloads: `validate` must judge the service's
+  whole configuration, not the file the change writes.
+- ALWAYS STATE WHAT THE PROOF DOES NOT SHOW: `not-shown` in a spec,
+  `--not-shown` with the flags. Why: a proof shows only what its check read.
 
 ## Sessions
 
@@ -324,6 +412,12 @@ identical outputs are one line with their machines.
   domain). It prints one line per target: `HAUNTTY_NAME=X-node02
   HAUNTTY_SID=… host=node02 status=started|reused|spawned`. A failed target
   goes to stderr and makes the exit status non-zero.
+- `--resident-inventory`: the daemon this `connect` starts keeps each
+  domain's host devices in memory, read from libvirt once a minute with no
+  request in flight and never through a guest agent, and a census says how
+  old what it took from memory is (`sources[]`, area `vms/gpu`, `age_s`).
+  Off unless asked. A daemon that already runs is not restarted for it
+  (connect says so), and it is refused with `--sid`.
 - `--upgrade` and `--sid` take one host. One host named twice (`node02
   node02`, `node02 ops@node02.infra.example`) is refused: a second session
   on a host is `spawn`.
@@ -470,8 +564,13 @@ identical outputs are one line with their machines.
 - Output that may carry credentials of its own (an API answer with a
   password in a URL, `ps` of a unit started with `--api-key`) needs
   `--redact`. It masks URL `user:pass@`, `password=` / `token=` / `api_key=`
-  / `secret=` parameters, `"password": "…"` JSON values and `--api-key` /
-  `--password` flags.
+  / `secret=` parameters, `"password": "…"` JSON values, `--api-key` /
+  `--password` flags, and credential headers (`Authorization:`,
+  `Proxy-Authorization:`, `X-Api-Key:`, `X-Auth-Token:`), each within one
+  line, and a private key in PEM armour, from its `BEGIN … PRIVATE KEY`
+  line to its `END` line, over many lines or inside one (a JSON value). A
+  key block with no `END` line masks the rest of that output. It does not
+  mask a bare key with no label or armour around it. Do not print those.
 - A masked command's output is not echoed to the PTY, and `peek` says it
   is withheld while the command runs. `read` refuses its stdout and stderr
   until the command has completed and the masks are written.
@@ -935,6 +1034,14 @@ Health and GPUs (`--health`):
 - GPUs are listed from the PCI bus, whatever driver holds the card: `gpu
   <pci> "<name>" placement=host|host+mig|vgpu|vm:<domain>|unbound driver= …
   flags=`. `reserved_for=` names shut-off domains configured with the card.
+- On a hypervisor `--health` also puts on every `vm` line
+  `guest_has_gpu=yes|no` and, with `yes`, `guest_gpu_type=` (the card's
+  name, else `<vendor>:<device>`; a mediated device's type). They are read
+  from the domain's definition, with no guest entered: a shut-off domain
+  configured with a card is `yes`, and `state=` says whether it runs. A `vm`
+  line without `guest_has_gpu=` was not read, which is never `no`: `ask 'vm
+  guest_has_gpu=yes'` counts the domains read and names the rest as `unread
+  (vms/gpu)`.
 - Telemetry is on the line where the card can be read: on the host for
   `host`, `host+mig` and `vgpu`. For `placement=vm:<domain>` the host's line
   says `telemetry=in-guest` and has no `flags=`; the readings and the
@@ -1027,6 +1134,30 @@ An older daemon:
   `--priority warning` change the window (default: this boot) and the
   threshold (default: `err`). `kernel --self` reads this machine.
 - `-s` defaults to `$HAUNTTY_SID` and takes a SID or a name, not a host.
+
+## Server hardware from the BMC (`hauntty bmc`)
+
+**Experimental**: validated against one server's BMC; other vendors' Redfish may read differently.
+
+- `hauntty bmc 192.0.2.16 --stdin-file F --pin sha256:<hex>` reads a
+  server's BMC over Redfish: every part, sensor and firmware version, BIOS
+  settings, secure boot, BMC accounts. GET only: nothing changes.
+- The account: `--stdin-file F`, one line `user:password` (`-` = stdin).
+- A self-signed BMC fails first with `bmc_tls_unverified` and its
+  fingerprint: check it out of band, then `--pin` it. `--insecure` checks
+  nothing and says so.
+- `-s <session>` reads from that host (a staged run, the account on stdin).
+- `blank=` = served as a placeholder, not a value. A resource not read is a
+  `blind spot`; exit 1 unless it is a vendor (`/Oem/`) one the account may
+  not read (a warning).
+- Each read is saved (`~/.hauntty/bmc/`; `--no-save`); `-o F` writes it
+  (0600): never a redirect. `--json`, `--all` (every body).
+  `--max-resources` (4000) and `-t` (5m) bound one BMC.
+- `hauntty ask` joins the newest saved report to the machine whose NIC MACs
+  (or SMBIOS UUID) it names, never by name: kinds `bmc`, `hw <part> <name>`,
+  `fw <component>` (`hw memory state=Absent`, `fw BIOS version<2.05`). A
+  machine with none joined is `unread (bmc)`: read its BMC first. The
+  answer is as old as the report (`bmc read_at=`).
 
 ## Other host state
 
@@ -1150,11 +1281,60 @@ networking, as long as you hold a session on its hypervisor.
   the restart.
 - For one host: `hauntty connect user@host --upgrade`, with the same
   rules.
+- A restart keeps `--resident-inventory` on a daemon that was started with
+  it (the result says `flags_carried`; `list -v` shows it on the daemon's
+  line). `--resident-inventory` on `upgrade` or `connect --upgrade` starts
+  the restarted daemon with it, `--resident-inventory=false` without it.
 - You rarely need a restart. `inventory` and `kernel` bring this client's
   collectors to an older daemon through a staged binary. Never restart a
   daemon that carries other agents' sessions to get a newer census.
 - `connect` to a fresh host needs the cross binary (`hauntty-linux-amd64`,
   …) beside the client. The error names it.
+
+## The harness gate (`hauntty hook`)
+
+`hauntty hook claude` answers an agent harness's hook events (PreToolUse
+for a `Bash` command, SessionStart for a compaction or a clear).
+It reads one JSON event on stdin and writes at most one answer on stdout: a
+refusal with its reason, text added beside the command's result, or nothing.
+It never rewrites the command, always exits 0, writes nothing on stderr and
+contacts nothing. The settings that register it: `hauntty guide --full`.
+
+- The command is split as a shell would (quotes, here-document bodies,
+  comments, loops). Only a hauntty call is judged; one inside `$(…)`,
+  backticks or `<(…)` is not.
+- Refused, in this order, the whole line: the call under an
+  output-condensing wrapper (`rtk`); its output into `jq` or
+  `python -m json.tool` without `--json` on the call; into a text filter
+  (`head`, `tail`, `cut`, `grep`, `egrep`, `fgrep`, `rg`, `awk`, `sed`, `wc`,
+  `sort`, `uniq`, `less`, `more`, or a `python`, `perl`, `node`, `ruby`
+  interpreter unless the call has `--json`); its standard output to a file
+  (`>`, `>>`, `>|`, `&>`, `&>>`, `tee`; `/dev/null` and stderr alone are
+  allowed, `fill -o` is an argument). Filters and files are allowed for
+  `guide`, `version`, `completion`, `help`, any `--help`, and the verbs that
+  print remote raw material: `logs`, `peek`, `read`, `attach`, `corpus`.
+- The reason is three lines: the brief's rule as the brief words it,
+  `refused:` and the pipeline as written, `run:` and the call alone.
+- Noted, never refused, one line each: a local loop or `xargs` calling
+  hauntty once per item; a `run` or `exec` whose remote command loops; an
+  `ask` on targets the same caller asked within 15 minutes.
+- A session's first hauntty call gets the brief (what `hauntty --profile
+  agent guide` prints, the site addendum included) once, after the reason
+  when it is refused; a first `hauntty guide` gets nothing added. A delivery
+  writes the guide's read stamp, as printing the guide does. A compaction or
+  a clear forgets the delivery.
+- It fails open: unreadable stdin (or over 1 MiB), a line it cannot split,
+  an unwritable state directory, an internal error give no answer. Without
+  a `session_id` it still refuses and notes, but delivers no brief.
+- State, under `~/.hauntty`: `gate/<digest>.brief`, one empty record per
+  session given the brief (`hauntty clean` removes those older than 7 days),
+  and `gate.jsonl` (0600), one row per answer or failure with `ts`,
+  `caller`, `harness`, `event`, `action` (`refused`, `noted`, `brief`,
+  `forgot`, `error`), `rule` and, for an error, `detail`. No row holds the
+  command, its arguments or a target.
+- `hauntty hook claude --print-settings` prints the stanza that registers
+  it; hauntty never writes a harness's configuration. The gate is a
+  convenience, not a security boundary.
 
 ## Site-local rules (`guide.local.md`)
 

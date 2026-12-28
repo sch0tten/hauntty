@@ -36,6 +36,10 @@ type changeRecord struct {
 	Unread    []string `json:"unread,omitempty"`    // not verified: not read before or after, for the part asked
 	Proof     []string `json:"proof"`               // the lines as printed
 	Taken     string   `json:"taken"`
+	// Converge is set on the proof of `hauntty ensure --yes` (and of
+	// `hauntty undo`): the change spec, the rehearsals it rests on, and each
+	// machine's steps.
+	Converge *convergeRecord `json:"converge,omitempty"`
 }
 
 // list is one of the machine lists of a change, by the form a reference

@@ -36,6 +36,7 @@ func TestListReportsRunningAndLastCommand(t *testing.T) {
 // session.seq / session.cwd are accessed without consistent locking: `list`
 // runs at any moment, also while a command is being started.
 func TestConcurrentListAndMutate(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	c := NewController(base)
 	sess, err := NewSession(base)

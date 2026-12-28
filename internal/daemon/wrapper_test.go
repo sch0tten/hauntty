@@ -14,6 +14,7 @@ import (
 // terminal: the record of the interrupted command holds what that command
 // wrote and nothing after, and the terminal shows the commands that follow.
 func TestInterruptedCommandLeavesTheShellOnItsTerminal(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 
 	res := runCmd(t, c, sess, 1, "echo only-line; read answer", false, 2*time.Second)
@@ -51,6 +52,7 @@ func TestInterruptedCommandLeavesTheShellOnItsTerminal(t *testing.T) {
 // short, no descriptor of the shell may still hold it for a later command
 // (or any process that command starts) to read.
 func TestStdinPayloadDoesNotOutliveItsCommand(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	const payload = "payload-for-one-command-only"
 
@@ -112,6 +114,7 @@ func TestWrapperDoesNotCaptureTheCommandsVariables(t *testing.T) {
 // What it writes later must land at the end of the record, also when the
 // record was rewritten in between (masking makes it shorter or longer).
 func TestBackgroundJobAppendsToARewrittenRecord(t *testing.T) {
+	t.Parallel()
 	c, sess := newTestController(t)
 	const secret = "s3cr3t-value-0123456789"
 	cmd := "echo " + secret + "; ( sleep 2; echo late-line ) &"

@@ -135,6 +135,7 @@ func TestPickGuestHauntty(t *testing.T) {
 // root's cp block forever (or, for a device, fill /tmp). The read is now an
 // fd that must be a regular file, capped, and killed after __ht_cpto seconds.
 func TestGuestTrustCopyIsBounded(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	fifo := filepath.Join(dir, "fifo")
 	if err := exec.Command("mkfifo", fifo).Run(); err != nil {
@@ -183,6 +184,7 @@ func TestGuestTrustCopyIsBounded(t *testing.T) {
 // Files a test creates are owned by the test user, so __ht_uid stands in for
 // root here; production scripts keep it 0.
 func TestGuestTrustRootKindAncestors(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("as root every file is root-owned")
 	}
@@ -485,6 +487,7 @@ func TestGuestStreamLeavesNothingHoldingTheCallersOutput(t *testing.T) {
 // part that was read is never reported as the file's. A `head` that hangs
 // stands in for the read that does.
 func TestGuestFirstDigestIsBoundedInTime(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "candidate")
 	if err := os.WriteFile(file, []byte("content"), 0o755); err != nil {

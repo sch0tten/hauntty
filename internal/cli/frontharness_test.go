@@ -21,7 +21,11 @@ import (
 type fakeGuest struct {
 	name  string
 	state string // "" = running
-	agent string // "" = answers with exec; "none" = no agent; "noexec" = guest-exec disabled
+	// agent: "" = answers with exec; "none" = no agent; "noexec" = guest-exec
+	// disabled, and yet read by the census, as from a census taken before it
+	// was; "agent-info" = guest-exec disabled as a census of now sees it:
+	// machine facts from the agent's own queries, and nothing read.
+	agent string
 	note  string // set: the census could not read it, and says why (its NestNote)
 	inv   *protocol.InventoryInfo
 }
@@ -109,7 +113,7 @@ func (g fakeGuest) info() protocol.GuestInfo {
 	switch g.agent {
 	case "none":
 		gi.Agent = &protocol.GuestAgent{Present: false}
-	case "noexec":
+	case "noexec", "agent-info":
 		gi.Agent = &protocol.GuestAgent{Present: true, Exec: false}
 	default:
 		gi.Agent = &protocol.GuestAgent{Present: true, Exec: true}
@@ -175,6 +179,15 @@ func (f *fakeFleet) census(o *inventoryOptions, refs []string) (*census.Fleet, e
 			switch {
 			case g.note != "":
 				vm.NestNote, vm.Agent.Detail = g.note, g.note
+			case o.nest && gi.State == "running" && g.agent == "agent-info":
+				// What daemon.tierAgentInfo leaves.
+				vm.Agent.Detail = "agent answers but guest-exec is disabled in this image"
+				vm.NestNote = vm.Agent.Detail
+				if g.inv != nil && g.inv.OS != nil {
+					vm.NestNote += "; machine facts only, from the agent's own queries (guest-get-osinfo)"
+					vm.Nested = &protocol.InventoryInfo{Hostname: g.name, OS: &protocol.OSInfo{ID: g.inv.OS.ID, VersionID: g.inv.OS.VersionID, Kernel: g.inv.OS.Kernel}}
+					vm.NestedVia, vm.NestedTier = "guest-agent", protocol.TierAgentInfo
+				}
 			case domainsOnly && gi.State == "running" && g.agent != "none":
 				vm.NestNote = daemon.NotEnteredNote
 				f.mu.Lock()

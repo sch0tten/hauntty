@@ -122,6 +122,14 @@ func stageDecision(daemonVer, clientVer string) (bool, string) {
 // end the session shell), refusing a busy session rather than queueing behind
 // it, and returns the exit code with the command's full stdout and stderr.
 func sessionExec(sock, sid, command string, timeout time.Duration) (int, []string, []string, error) {
+	return sessionExecInput(sock, sid, command, nil, timeout)
+}
+
+// sessionExecInput is sessionExec with a stdin payload: the request's Stdin,
+// which the daemon never records and masks wherever the command echoes it
+// into its recorded output (the rule of `exec --stdin-file`). `bmc` sends a
+// BMC's credentials to its staged run this way.
+func sessionExecInput(sock, sid, command string, stdin []byte, timeout time.Duration) (int, []string, []string, error) {
 	conn, err := protocol.DialDaemonTimeout(sock, 2*time.Second)
 	if err != nil {
 		return 0, nil, nil, fmt.Errorf("dial daemon: %w", err)
@@ -132,7 +140,7 @@ func sessionExec(sock, sid, command string, timeout time.Duration) (int, []strin
 	conn.SetDeadline(time.Now().Add(timeout + 30*time.Second))
 	if err := enc.Encode(&protocol.Request{
 		Op: protocol.OpExec, SID: sid, Cmd: command, Subshell: true, IfBusy: "fail",
-		TimeoutS: int(timeout.Seconds()),
+		TimeoutS: int(timeout.Seconds()), Stdin: stdin,
 	}); err != nil {
 		return 0, nil, nil, fmt.Errorf("send exec: %w", err)
 	}
@@ -462,6 +470,12 @@ func runStaged(sock, sid, args string, timeout time.Duration) (string, *protocol
 
 // runStagedAttempts is runStaged, also reporting how many tries it took.
 func runStagedAttempts(sock, sid, args string, timeout time.Duration) (string, *protocol.StagedInfo, int, error) {
+	return runStagedAttemptsInput(sock, sid, args, nil, timeout)
+}
+
+// runStagedAttemptsInput is runStagedAttempts with a stdin payload for the
+// staged binary (never recorded; see sessionExecInput).
+func runStagedAttemptsInput(sock, sid, args string, stdin []byte, timeout time.Duration) (string, *protocol.StagedInfo, int, error) {
 	type res struct {
 		out  string
 		info *protocol.StagedInfo
@@ -470,7 +484,7 @@ func runStagedAttempts(sock, sid, args string, timeout time.Duration) (string, *
 	// one, gets only what is left of it.
 	deadline := time.Now().Add(timeout)
 	v, n, err := withRetryBy(deadline, retryIdempotent, settleLostSeq(sock, sid, deadline), func() (res, error) {
-		out, info, err := runStagedOnce(sock, sid, args, deadline)
+		out, info, err := runStagedOnce(sock, sid, args, stdin, deadline)
 		return res{out, info}, err
 	})
 	return v.out, v.info, n, err
@@ -479,7 +493,7 @@ func runStagedAttempts(sock, sid, args string, timeout time.Duration) (string, *
 // runStagedOnce is one try: ensure the staged binary, run it. A guard
 // failure re-stages once. A verdict lost after the ack is collected, not
 // re-run (sessionExecBy).
-func runStagedOnce(sock, sid, args string, deadline time.Time) (string, *protocol.StagedInfo, error) {
+func runStagedOnce(sock, sid, args string, stdin []byte, deadline time.Time) (string, *protocol.StagedInfo, error) {
 	info, err := ensureStaged(sock, sid, false)
 	if err != nil {
 		return "", nil, err
@@ -488,7 +502,7 @@ func runStagedOnce(sock, sid, args string, deadline time.Time) (string, *protoco
 		if attempt > 0 && time.Until(deadline) < minTryBudget {
 			return "", info, &codedError{Code: "timeout", Msg: "the call's deadline was spent before the re-staged binary could run"}
 		}
-		rc, out, errLines, err := sessionExecBy(sock, sid, stagedCommand(info, args), deadline)
+		rc, out, errLines, err := sessionExecInputBy(sock, sid, stagedCommand(info, args), stdin, deadline)
 		if err != nil {
 			return "", info, err
 		}

@@ -21,6 +21,11 @@ func TestSchemasOfExecAreCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	censustest.GoldenFile(t, filepath.Join("..", "..", "docs", "schema", "exec-v1.schema.json"), text)
+	text, err = schemaText("ensure")
+	if err != nil {
+		t.Fatal(err)
+	}
+	censustest.GoldenFile(t, filepath.Join("..", "..", "docs", "schema", "ensure-v1.schema.json"), text)
 	if _, err := schemaText("tree"); err == nil {
 		t.Error("--schema tree must be refused")
 	}

@@ -36,7 +36,10 @@ import (
 // callerID identifies who is calling, once per invocation: HAUNTTY_CALLER
 // if set, else the agent harness's session id, else the terminal's session.
 func callerID() string {
-	for _, k := range []string{"HAUNTTY_CALLER", "CLAUDE_CODE_SESSION_ID"} {
+	if v := strings.TrimSpace(os.Getenv("HAUNTTY_CALLER")); v != "" {
+		return v
+	}
+	for _, k := range harnessNames(harnessCaller) {
 		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
 			return v
 		}
@@ -51,8 +54,11 @@ func callerID() string {
 // caller: auto-<8 hex of the caller id's hash>. "My session on that host" is
 // then auto-<…>-<host>, found without the caller naming anything, and two
 // callers never share one.
-func autoPrefix() string {
-	sum := sha256.Sum256([]byte(callerID()))
+func autoPrefix() string { return autoPrefixOf(callerID()) }
+
+// autoPrefixOf is the auto prefix of the caller with that id.
+func autoPrefixOf(caller string) string {
+	sum := sha256.Sum256([]byte(caller))
 	return "auto-" + hex.EncodeToString(sum[:4])
 }
 

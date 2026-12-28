@@ -81,6 +81,15 @@ results checked against facts that were generated before the hosts existed.
   with its proof on every node, `changed` showing the change against the
   first look, and `fill` writing the report from the handles (a listener is
   started and stopped again).
+- **A stated change is planned, rehearsed, rolled out, proved and undone.**
+  `ensure` with a spec on every node: the plan writes nothing, `--yes` is
+  refused until the cohort is rehearsed, the rehearsal leaves its canary as
+  it found it, the roll-out writes the file whole on every node (its digest
+  and mode checked over plain ssh), the proof goes into a report with
+  `fill`, and `undo` puts every node back, a file that was there before to
+  its previous bytes and mode. It is the only case of `ensure` and `undo`,
+  which are experimental: no step fails in it, no deadline passes, and no
+  recipe runs ([what holds the rest](../docs/validation.md#stated-changes-ensure-undo)).
 - **The census is honest about its vantage.** Nodes differ in what `ops` can
   read (full sudo, no sudo, sudo without `CAP_SYS_PTRACE`; some carry a Docker
   socket `ops` cannot open). The expected `access`, `sources` and `visibility`

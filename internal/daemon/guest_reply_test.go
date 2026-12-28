@@ -85,6 +85,7 @@ func wireBytes(a *fakeAgent) int {
 // plain, for every kind of output a command writes, and the reply says
 // which way it came.
 func TestGuestReplyIsWhatThePlainReplyWas(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ name, script string }{
 		{"text", `i=0; while [ $i -lt 3000 ]; do echo "line $i of a listing"; i=$((i+1)); done`},
 		{"binary", `cat /srv/blob`},
@@ -139,6 +140,7 @@ func TestGuestReplyIsWhatThePlainReplyWas(t *testing.T) {
 // what would unpack past MaxGuestExecUnpacked is refused, at exactly that
 // bound, and the guest keeps its compressed replies.
 func TestGuestReplyCarriesMoreUnderTheCeiling(t *testing.T) {
+	t.Parallel()
 	text := func(n int) string { return fmt.Sprintf(`head -c %d /dev/zero | tr '\0' x`, n) }
 	t.Run("past the plain ceiling", func(t *testing.T) {
 		c, dom, agent := testGuest(t)
@@ -294,6 +296,7 @@ func TestGuestReplyUpToTheBoundIsTheSameEitherWay(t *testing.T) {
 
 // A command that outlives its deadline is the same error either way.
 func TestGuestReplyAtTheDeadline(t *testing.T) {
+	t.Parallel()
 	c, dom, agent := testGuest(t)
 	_, _, prc, _, perr := agentSh(c.l, dom, "sleep 30", 300*time.Millisecond)
 	z, err := agentShReply(c.l, dom, "sleep 30", 300*time.Millisecond)
@@ -311,6 +314,7 @@ func TestGuestReplyAtTheDeadline(t *testing.T) {
 // the next command does not ask for compression, and is bounded all the
 // same.
 func TestGuestReplyWithoutGzip(t *testing.T) {
+	t.Parallel()
 	c, dom, agent := testGuest(t)
 	agent.noGzip = true
 	script := `echo to-stdout; echo to-stderr >&2; exit 5`
@@ -333,6 +337,7 @@ func TestGuestReplyWithoutGzip(t *testing.T) {
 // returned, and the guest is sent plain commands from then on. The status
 // is never gzip's.
 func TestGuestReplyThatCannotBeUnpacked(t *testing.T) {
+	t.Parallel()
 	for name, setup := range map[string]func(a *fakeAgent){
 		"a gzip that fails":             func(a *fakeAgent) { a.setTool("gzip", "cat >/dev/null; exit 1") },
 		"a gzip that copies its input":  func(a *fakeAgent) { a.setTool("gzip", "exec cat") },
@@ -392,6 +397,7 @@ func TestGuestReplyOffSwitch(t *testing.T) {
 // The way a reply came is said where a caller looks: on the guest's agent
 // (guest ls), on a guest exec result, and on a censused guest.
 func TestGuestReplyIsReported(t *testing.T) {
+	t.Parallel()
 	t.Run("agent probe learns it in its own round trip", func(t *testing.T) {
 		c, dom, agent := testGuest(t)
 		ga := agentProbe(c.l, dom)
@@ -462,6 +468,7 @@ func TestGuestReplyIsReported(t *testing.T) {
 // mark, whole streams and an end line is an error, a bomb costs the bound,
 // and a stream cut at its cap comes back with what the command wrote.
 func TestUnpackReply(t *testing.T) {
+	t.Parallel()
 	gz := func(s string) []byte { return gzipBytes(t, []byte(s)) }
 	join := func(b ...[]byte) []byte { return bytes.Join(b, nil) }
 	end := func(rc, o, e int) []byte { return []byte(fmt.Sprintf("%s%d %d %d\n", replyEnd, rc, o, e)) }

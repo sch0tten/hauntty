@@ -1046,7 +1046,7 @@ func (o *execOptions) bindFlags(fs *pflag.FlagSet) {
 	fs.BoolVar(&o.metaOnly, "meta-only", false, "Inline no output at all: rc, counts and refs only")
 	fs.StringVar(&o.cwd, "cwd", "", "Run the command in this directory (a subshell; the session's own cwd does not move)")
 	fs.BoolVar(&o.queue, "queue", false, "If the session is busy, queue behind its running command instead of failing with session_busy")
-	fs.BoolVar(&o.redact, "redact", false, "Mask credentials in the recorded output: URL user:password@, password=/token=/api_key= params, --api-key/--password flags")
+	fs.BoolVar(&o.redact, "redact", false, "Mask credentials in the recorded output: URL user:password@, password=/token=/api_key= params, --api-key/--password flags, Authorization / X-Api-Key style headers, and private keys in PEM armour (from the begin line to the end line of the key; with no end line, to the end of the output). Not masked: a bare key with no label or armour around it")
 	fs.BoolVar(&o.lean, "lean", false, "With --json: omit elapsed_s, sid when session_name is set, resolved_via unless \"host\", and zero/empty fields (env HAUNTTY_LEAN=1)")
 	fs.StringVar(&o.each, "each", "", "Run the command concurrently in each of these sessions (comma-separated SIDs or session names; host refs are refused)")
 	fs.BoolVar(&o.guests, "guests", false, "With --each: also run it in every running guest (agent with exec) on each session's hypervisor — as root, stateless, /bin/sh")
