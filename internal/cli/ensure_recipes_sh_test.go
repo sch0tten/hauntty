@@ -519,14 +519,17 @@ func TestUnitRecipeSaysWhatItCannotDo(t *testing.T) {
 }
 
 // Every name a recipe accepts makes a spec: a template instance, a user or
-// a unit with an underscore, a name longer than a spec's.
+// a unit with an underscore, a name longer than a spec's. The check runs
+// against the stand-in systemctl, which has none of these units: the
+// systemd of the machine the test runs on is never asked.
 func TestRecipeNamesMakeSpecs(t *testing.T) {
 	long := strings.Repeat("a", 100)
+	root, _ := unitMachine(t, nil)
 	for _, arg := range []string{"getty@tty1.service", "my_app.service", `dev-disk-by\x2duuid.swap`, `ends\`, long + ".service"} {
 		if s, err := unitRecipe(arg+" enabled", nil, false); err != nil {
 			t.Errorf("unit %s: %v", arg, err)
-		} else if rc, out := shRun(t, t.TempDir(), s.Check, ""); rc != specCannotApplyRC || !strings.Contains(out, arg) {
-			t.Errorf("unit %s with no systemctl: rc=%d %q", arg, rc, out)
+		} else if rc, out := shRun(t, root, s.Check, ""); rc != specCannotApplyRC || !strings.Contains(out, arg) {
+			t.Errorf("unit %s on a machine that has no such unit: rc=%d %q", arg, rc, out)
 		}
 	}
 	if _, err := sshKeyRecipe("app_user", []byte(shKeyA), false); err != nil {
